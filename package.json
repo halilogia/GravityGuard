@@ -37,11 +37,12 @@
   ],
   "main": "./dist/extension.js",
   "scripts": {
+    "compile": "tsc -p ./",
     "build": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "npm run build && node --test \"tests/**/*.test.mjs\"",
     "test:engine": "python -m unittest discover -s engine -t engine -p \"test_*.py\"",
-    "package": "vsce package --no-git-tag-version",
+    "package": "vsce package --no-git-tag-version --allow-star-activation",
     "verify:package": "python tools/verify_package.py",
     "update:ide": "python tools/auto_update_ide.py",
     "docs:arch": "python tools/generate_architecture.py --sync",
@@ -106,12 +107,21 @@
         "icon": "$(sparkle)"
       },
       {
+        "command": "gravityguard.toggleAll",
+        "title": "GravityGuard: Aç / Kapat (Kill-Switch Toggle)",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "gravityguard.togglePause",
+        "title": "GravityGuard: Aç / Kapat (Kill-Switch Toggle)"
+      },
+      {
         "command": "gravityguard.pause",
-        "title": "GravityGuard: Duraklat / Pause"
+        "title": "GravityGuard: Duraklat / Kapat (OFF)"
       },
       {
         "command": "gravityguard.resume",
-        "title": "GravityGuard: Devam Et / Resume"
+        "title": "GravityGuard: Devam Et / Aç (ON)"
       }
     ],
     "keybindings": [

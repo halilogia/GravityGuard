@@ -4,6 +4,11 @@
 # Prevents broken commits from reaching GitHub, eliminating CI failure emails.
 # =============================================================================
 
+# Master kill-switch check
+if [ -f "$HOME/.gravityguard/disabled" ]; then
+    exit 0
+fi
+
 echo "================================================================="
 echo "🛡️  [Pre-Push Gate] GitHub'a push oncesi yerel kontroller yapiliyor..."
 echo "================================================================="

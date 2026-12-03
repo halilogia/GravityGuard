@@ -7,3 +7,6 @@ Bu repo (GravityGuard) anayasal yapay zeka denetçisi ve bağlam koruma platform
 3. **Tek Akışlı Uygulayıcı:** Tek bir görev için birden fazla alt ajan açarak token kotasını tüketme; doğrudan ve sıralı ilerle.
 4. **Test ve Kanıt:** Yapılan her değişiklikten sonra `npm test` çalıştır ve testlerin geçtiğini doğrula.
 5. **Global Anayasa:** `~/AGENTS.md` ilkeleri geçerlidir.
+
+## Hafıza
+- Oturum başında .agents/memory/MEMORY.md indeksini oku.

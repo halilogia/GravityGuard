@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Verification gate removed (`src/verification_gate.ts`, `src/webview/tabs/verification.ts`, `src/webview/styles/gate.ts`, `engine/gravityguard_engine/verification_gate.py`, `gravityguard gate` CLI, i18n `gate` block):** the DOĞRULAMA KAPISI card on the Live tab, its stage calculation, its styles, its translations, the `gravityguard gate run|show` command and both test suites are gone; the live tab now starts directly with the event stream. The report it consumed (`.gravityguard/runtime/verification.json`) is no longer written or read by GravityGuard. The removed code is kept verbatim in `archives/verification-gate-2026-11-12/` with a restore note.
+
+- **IDE approval watcher multi-store alignment (`src/webview/approval_tickets.ts`):** `approvalSignature` and `pendingDirs` now monitor both `GRAVITYGUARD_LOG_DIR` (`~/.gemini/logs/gravityguard/approvals/pending`) and `~/.gravityguard/approvals/pending` so the IDE right-bottom notification fires reliably regardless of which process environment generated the ticket.
+
 - **Approval store visibility (`engine/gravityguard_engine/approvals.py`):** tickets written under `GRAVITYGUARD_LOG_DIR` (hooks) were invisible to the notifier, CLI and panel, which read `~/.gravityguard/approvals`, so no approval prompt appeared. Stores are now read from every known root and a decision is written beside its ticket. Regression test added.
 
 - **Premium frameless approval popup HUD (`tools/approval_notifier.py`, `src/webview/styles/insights.ts`):** redesigned `open_popup` into a frameless Windows 11 DWM rounded dark-obsidian security card (`#0b0f19` surface, amber top hairline, draggable header with `ONAY BEKLİYOR` badge and dismiss control, rule/tool pill row, recessed `#060911` monospace command/target box, stripped clean explanation text, and borderless hover-reactive emerald/slate buttons) and added `--preview` screenshot capture (`screenshots/approval_popup_preview.png`); refined `.hook-card` and `.hook-approve` styles in the webview Hooks tab.
@@ -244,6 +248,8 @@ ode_modules/), sıkıştırılmış dosyalar (*.min.js, *.bundle.js), yapıland�
 - **Universal documentation automation**: Stop-time architecture sync now covers `engine`, `src`, `addons`, `app`, `lib`, `core`, `ui`, `scripts`, `tools`, and `web`. Projects without a generator receive a built-in source/LOC/test inventory in an existing `ARCHITECTURE.md`, with a 200-line managed-block limit and preserved manual content/newlines. Rule and hook/configuration changes require the available KNOWLEDGE document as well as CHANGELOG; the final retry writes idempotent ADR entries (`KNOWLEDGE_AUTO_INJECT`). Removed the redundant generated report; `docs:arch` and `docs:arch:check` now operate on the main architecture document.
 
 - **Doküman otomasyonu (Stop hook)**: `engine/gravityguard_engine/doc_automation.py` + `dispatcher.py`: `engine/`/`src/` değişince `tools/generate_architecture.py --sync` ile `ARCHITECTURE.md` içindeki `ARCH-AUTO` bloğu güncellenir (≤200 satır, elle yazılan içerik korunur, hata oturumu kırmaz); Stop doküman borcu mesajı çift başlık için cerrahi edit_file talimatı verir; son Stop denemesinde yalnız CHANGELOG borcu kalmışsa ilk `## [Unreleased]
+
+- **IDE approval watcher multi-store alignment (`src/webview/approval_tickets.ts`):** `approvalSignature` and `pendingDirs` now monitor both `GRAVITYGUARD_LOG_DIR` (`~/.gemini/logs/gravityguard/approvals/pending`) and `~/.gravityguard/approvals/pending` so the IDE right-bottom notification fires reliably regardless of which process environment generated the ticket.
 
 - **Premium frameless approval popup HUD (`tools/approval_notifier.py`, `src/webview/styles/insights.ts`):** redesigned `open_popup` into a frameless Windows 11 DWM rounded dark-obsidian security card (`#0b0f19` surface, amber top hairline, draggable header with `ONAY BEKLİYOR` badge and dismiss control, rule/tool pill row, recessed `#060911` monospace command/target box, stripped clean explanation text, and borderless hover-reactive emerald/slate buttons) and added `--preview` screenshot capture (`screenshots/approval_popup_preview.png`); refined `.hook-card` and `.hook-approve` styles in the webview Hooks tab.
 
@@ -653,6 +659,8 @@ ode_modules/), sıkıştırılmış dosyalar (*.min.js, *.bundle.js), yapıland�
 - **Antigravity IDE 1.4.1 Paketi**: Eklenti sürümü `1.4.1` olarak artırıldı ve Antigravity IDE'ye doğrudan kuruldu.
 
 ## [Unreleased]
+
+- **IDE approval watcher multi-store alignment (`src/webview/approval_tickets.ts`):** `approvalSignature` and `pendingDirs` now monitor both `GRAVITYGUARD_LOG_DIR` (`~/.gemini/logs/gravityguard/approvals/pending`) and `~/.gravityguard/approvals/pending` so the IDE right-bottom notification fires reliably regardless of which process environment generated the ticket.
 
 - **Premium frameless approval popup HUD (`tools/approval_notifier.py`, `src/webview/styles/insights.ts`):** redesigned `open_popup` into a frameless Windows 11 DWM rounded dark-obsidian security card (`#0b0f19` surface, amber top hairline, draggable header with `ONAY BEKLİYOR` badge and dismiss control, rule/tool pill row, recessed `#060911` monospace command/target box, stripped clean explanation text, and borderless hover-reactive emerald/slate buttons) and added `--preview` screenshot capture (`screenshots/approval_popup_preview.png`); refined `.hook-card` and `.hook-approve` styles in the webview Hooks tab.
 

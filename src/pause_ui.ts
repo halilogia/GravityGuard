@@ -1,47 +1,62 @@
 import * as vscode from 'vscode';
-import { t } from './i18n';
-import { DEFAULT_PAUSE_MINUTES, pauseFor, pauseStatus, remainingMinutes, resumeNow } from './pause_control';
+import {
+  isMasterDisabled,
+  enableMaster,
+  disableMaster,
+  toggleMasterKillswitch
+} from './pause_control';
 
 export function registerPauseUi(context: vscode.ExtensionContext): { refresh: () => void } {
   const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
-  item.command = 'gravityguard.togglePause';
+  item.command = 'gravityguard.toggleAll';
 
   const refresh = (): void => {
-    const st = pauseStatus();
-    if (st) {
-      item.text = `$(debug-pause) ${t('pause.paused', { min: remainingMinutes(st) })}`;
-      item.tooltip = t('pause.resumeTooltip');
+    const disabled = isMasterDisabled();
+    if (disabled) {
+      item.text = `$(circle-slash) GG: Kapalı`;
+      item.tooltip = 'GravityGuard tamamen kapalı (kancalar, kurallar ve motor pasif). Tek tıkla aç.';
       item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
     } else {
-      item.text = `$(shield) ${t('pause.active')}`;
-      item.tooltip = t('pause.pauseTooltip', { min: DEFAULT_PAUSE_MINUTES });
+      item.text = `$(shield) GG: Aktif`;
+      item.tooltip = 'GravityGuard devrede. Tek tıkla kapat.';
       item.backgroundColor = undefined;
     }
   };
 
-  const doPause = async (): Promise<void> => {
-    const yes = t('pause.confirmYes');
-    const pick = await vscode.window.showWarningMessage(
-      t('pause.confirm', { min: DEFAULT_PAUSE_MINUTES }), { modal: true }, yes
-    );
-    if (pick !== yes) return;
-    pauseFor(DEFAULT_PAUSE_MINUTES, 'extension');
+  const handleToggle = (): void => {
+    const isNowActive = toggleMasterKillswitch();
     refresh();
+    if (isNowActive) {
+      vscode.window.setStatusBarMessage('GravityGuard tamamen açıldı (Aktif).', 3000);
+    } else {
+      vscode.window.setStatusBarMessage('GravityGuard tamamen kapatıldı (Pasif).', 3000);
+    }
   };
-  const doResume = (): void => {
-    resumeNow();
+
+  const handleDisable = (): void => {
+    disableMaster();
     refresh();
+    vscode.window.setStatusBarMessage('GravityGuard tamamen kapatıldı (Pasif).', 3000);
+  };
+
+  const handleEnable = (): void => {
+    enableMaster();
+    refresh();
+    vscode.window.setStatusBarMessage('GravityGuard tamamen açıldı (Aktif).', 3000);
   };
 
   refresh();
   item.show();
-  const timer = setInterval(refresh, 30000);
+  const timer = setInterval(refresh, 5000);
+
   context.subscriptions.push(
     item,
     { dispose: () => clearInterval(timer) },
-    vscode.commands.registerCommand('gravityguard.pause', doPause),
-    vscode.commands.registerCommand('gravityguard.resume', doResume),
-    vscode.commands.registerCommand('gravityguard.togglePause', () => (pauseStatus() ? doResume() : doPause()))
+    vscode.commands.registerCommand('gravityguard.pause', handleDisable),
+    vscode.commands.registerCommand('gravityguard.resume', handleEnable),
+    vscode.commands.registerCommand('gravityguard.togglePause', handleToggle),
+    vscode.commands.registerCommand('gravityguard.toggleAll', handleToggle)
   );
+
   return { refresh };
 }

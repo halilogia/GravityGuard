@@ -6,6 +6,7 @@ their subject. A test whose subject (same-named source, or a module it imports) 
 removal; a test deleted while its subject remains is test sabotage and is flagged.
 """
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -15,7 +16,14 @@ from typing import Dict, List, Optional, Set
 
 from .test_evidence import _TEST_FILE_PATTERNS
 
-STATE_FILE = Path(".gravityguard") / "runtime" / "removal_state.json"
+
+def _get_removal_state_file(root: Path) -> Path:
+    """Centralized state file path in ~/.gravityguard/runtime; NEVER touches the local project tree."""
+    root_norm = str(root.resolve()).lower().replace("\\", "/")
+    root_hash = hashlib.sha256(root_norm.encode("utf-8")).hexdigest()[:12]
+    runtime_dir = Path.home() / ".gravityguard" / "runtime"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    return runtime_dir / f"removal_state_{root_hash}.json"
 _TEST_DIRS = {"tests", "test", "__tests__"}
 _CODE_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
 _RESOLVE_SUFFIXES = ("", ".ts", ".tsx", ".js", ".jsx", ".mjs", "/index.ts", "/index.tsx", "/index.js")
@@ -84,14 +92,17 @@ def suspicious_test_deletions(root: Path, tests: List[str], deleted: Set[str]) -
 
 def _load_seen(root: Path) -> Set[str]:
     try:
-        data = json.loads((root / STATE_FILE).read_text(encoding="utf-8"))
+        target = _get_removal_state_file(root)
+        if not target.is_file():
+            return set()
+        data = json.loads(target.read_text(encoding="utf-8"))
         return {p for p in data.get("reported", []) if isinstance(p, str)}
     except (OSError, ValueError, AttributeError):
         return set()
 
 
 def _save_seen(root: Path, paths: Set[str]) -> None:
-    target = root / STATE_FILE
+    target = _get_removal_state_file(root)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps({"reported": sorted(paths)}), encoding="utf-8")

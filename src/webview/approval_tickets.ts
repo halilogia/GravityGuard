@@ -13,23 +13,37 @@ export interface ApprovalView {
 
 export const APPROVAL_ID = /^[0-9a-f]{16}$/;
 
-function pendingDir(): string {
+function pendingDirs(): string[] {
+  const dirs: string[] = [];
   const override = process.env.GRAVITYGUARD_APPROVAL_DIR;
-  return path.join(override || path.join(os.homedir(), '.gravityguard', 'approvals'), 'pending');
+  if (override) {
+    dirs.push(path.join(override, 'pending'));
+    return dirs;
+  }
+  const logDir = process.env.GRAVITYGUARD_LOG_DIR;
+  if (logDir) {
+    dirs.push(path.join(logDir, 'approvals', 'pending'));
+  }
+  dirs.push(path.join(os.homedir(), '.gemini', 'logs', 'gravityguard', 'approvals', 'pending'));
+  dirs.push(path.join(os.homedir(), '.gravityguard', 'approvals', 'pending'));
+  return Array.from(new Set(dirs));
 }
 
-/** Cheap change marker: names, sizes and times of the ticket files. */
+/** Cheap change marker: names, sizes and times of the ticket files across all known stores. */
 export function approvalSignature(): string {
-  const folder = pendingDir();
-  let names: string[] = [];
-  try { names = fs.readdirSync(folder).filter(name => name.endsWith('.json')).sort(); }
-  catch { return ''; } // the folder does not exist until a rule blocks something
-  return names.map(name => {
-    try {
-      const stat = fs.statSync(path.join(folder, name));
-      return `${name}:${stat.size}:${stat.mtimeMs}`;
-    } catch { return `${name}:gone`; }
-  }).join('|');
+  const parts: string[] = [];
+  for (const folder of pendingDirs()) {
+    let names: string[] = [];
+    try { names = fs.readdirSync(folder).filter(name => name.endsWith('.json')).sort(); }
+    catch { continue; }
+    for (const name of names) {
+      try {
+        const stat = fs.statSync(path.join(folder, name));
+        parts.push(`${name}:${stat.size}:${stat.mtimeMs}`);
+      } catch { parts.push(`${name}:gone`); }
+    }
+  }
+  return parts.join('|');
 }
 
 /**

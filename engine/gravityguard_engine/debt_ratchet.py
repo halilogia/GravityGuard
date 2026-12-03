@@ -76,12 +76,14 @@ def is_test_or_exempt_file(file_path: str) -> bool:
 
 
 def get_ratchet_store_path(project_root: str) -> str:
-    """Returns the absolute path to .gravityguard/runtime/debt_baselines.json (agent-read-only runtime state)."""
-    return os.path.join(project_root, ".gravityguard", "runtime", "debt_baselines.json")
+    """Returns the absolute path to debt_baselines.json in central ~/.gravityguard/runtime."""
+    p = os.path.join(os.path.expanduser("~"), ".gravityguard", "runtime")
+    os.makedirs(p, exist_ok=True)
+    return os.path.join(p, "debt_baselines.json")
 
 
 def _legacy_store_path(project_root: str) -> str:
-    return os.path.join(project_root, ".gravityguard", "debt_ratchet.json")
+    return os.path.join(os.path.expanduser("~"), ".gravityguard", "debt_ratchet.json")
 
 
 def _empty_store() -> Dict[str, Any]:

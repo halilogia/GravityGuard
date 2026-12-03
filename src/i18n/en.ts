@@ -16,13 +16,6 @@ export const en = {
       knowledge: 'Memory',
       hooks: 'Hooks'
     },
-    gate: {
-      title: 'VERIFICATION GATE',
-      stages: { shield: 'GravityGuard shield', tests: 'Logic tests' },
-      status: { pass: 'Passed', fail: 'Failed', warn: 'Warning', pending: 'Pending' },
-      stale: 'A file changed since, run it again',
-      hint: 'Shield and test results come from the event log; nothing to record by hand.'
-    },
     current: {
       title: 'CURRENT ACTION',
       idle: 'Watching agent filesystem actions...',

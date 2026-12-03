@@ -34,7 +34,7 @@ def _log_cli_error(tb_text: str) -> None:
     entry = f"[{datetime.now().isoformat()}] hook_event={event}{who} argv={sys.argv!r}\n{tb_text}\n"
     for path in (
         os.path.expanduser("~/.gemini/config/plugins/gravityguard/logs/gravityguard_errors.log"),
-        os.path.join(".gravityguard", "runtime", "gravityguard_errors.log"),
+        os.path.expanduser("~/.gravityguard/runtime/gravityguard_errors.log"),
     ):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -16,13 +16,6 @@ export const tr = {
       knowledge: 'Hafıza',
       hooks: 'Kancalar'
     },
-    gate: {
-      title: 'DOĞRULAMA KAPISI',
-      stages: { shield: 'GravityGuard kalkanı', tests: 'Mantık testleri' },
-      status: { pass: 'Geçti', fail: 'Kaldı', warn: 'Uyarı', pending: 'Bekliyor' },
-      stale: 'Sonra dosya değişti, yeniden çalıştır',
-      hint: 'Kalkan ve test sonuçları olay kaydından türetilir; elle kayıt gerekmez.'
-    },
     current: {
       title: 'SON İŞLEM',
       idle: 'Ajan bekleniyor (Sistem aktif ve dinliyor)',

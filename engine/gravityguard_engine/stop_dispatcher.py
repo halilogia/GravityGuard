@@ -212,7 +212,8 @@ def handle_stop_hook(payload: dict) -> None:
             warn_reasons.append(f"[TEST_DELETED_SUBJECT_REMAINS] {removal_warn}")
         for t_rule, t_msg in final_test_evidence_warnings(unresolved_tests):
             _disp.log_event("stop", "WARNING", "workspace", t_msg, rule_id=t_rule, conversation_id=conversation_id)
-            warn_reasons += [f"[{t_rule}] {t_msg}"] if session_retries < 1 else []
+            if session_retries < 1 and isinstance(cfg, dict) and cfg.get("testEvidence", {}).get("strictBlock", False):
+                warn_reasons.append(f"[{t_rule}] {t_msg}")
 
         t0_findings = evaluate_t0_gate(str(project_root), cfg)
         for t0_rule, t0_msg in t0_findings:
@@ -227,9 +228,10 @@ def handle_stop_hook(payload: dict) -> None:
         )
         if not ui_allowed and ui_warn:
             _disp.log_event("stop", "WARNING", "workspace", ui_warn, rule_id="EBDG_UI_SCREENSHOT_PENDING", conversation_id=conversation_id)
-            warn_reasons.append(f"[EBDG_UI_SCREENSHOT_PENDING] {ui_warn}")
+            if isinstance(cfg, dict) and cfg.get("deliveryGate", {}).get("strictBlock", False):
+                warn_reasons.append(f"[EBDG_UI_SCREENSHOT_PENDING] {ui_warn}")
 
-        if unresolved_docs and (session_retries >= 4 or doc_obligation_auto(cfg)):
+        if unresolved_docs and (session_retries >= 1 or doc_obligation_auto(cfg)):
             for closed in _auto_resolve_changelog(project_root, conversation_id, unresolved_docs):
                 unresolved_docs.pop(closed, None)
 

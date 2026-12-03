@@ -215,6 +215,32 @@ def main(argv: Sequence[str]) -> int:
     for stream in (sys.stdin, sys.stdout):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+
+    # Fast-exit: if GravityGuard is disabled in Antigravity or paused globally, allow immediately
+    try:
+        from gravityguard_engine.pause_switch import is_fully_disabled
+        disabled, _ = is_fully_disabled()
+    except Exception:
+        disabled = False
+        if os.environ.get("GRAVITYGUARD_DISABLED") in ("1", "true", "TRUE"):
+            disabled = True
+        else:
+            cfg_path = Path.home() / ".gemini" / "config" / "config.json"
+            if cfg_path.is_file():
+                try:
+                    with open(cfg_path, "r", encoding="utf-8") as f:
+                        c = json.load(f)
+                    disabled = c.get("plugins", {}).get("gravityguard", {}).get("enabled") is False
+                except Exception:
+                    pass
+
+    if disabled:
+        if "--stop" in argv:
+            print('{"decision": "allow"}')
+        elif not ("--session-start" in argv):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}}))
+        return 0
+
     if "--session-start" in argv:
         result = session_briefing(session_start_conversation())
         if result is not None:

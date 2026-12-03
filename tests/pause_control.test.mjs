@@ -3,7 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pauseFor, pauseStatus, resumeNow, pauseFlagPath, remainingMinutes } from '../dist/pause_control.js';
+import {
+  pauseFor,
+  pauseStatus,
+  resumeNow,
+  pauseFlagPath,
+  remainingMinutes,
+  disabledFlagPath,
+  isMasterDisabled,
+  disableMaster,
+  enableMaster,
+  toggleMasterKillswitch
+} from '../dist/pause_control.js';
 
 function withTmp(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gg-pause-'));
@@ -50,3 +61,44 @@ test('corrupt flag file is treated as not paused', () => withTmp(p => {
   fs.writeFileSync(p, '{nope');
   assert.equal(pauseStatus(), null);
 }));
+
+test('toggleMasterKillswitch cleanly turns system off and on', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gg-killswitch-'));
+  const prevDisabled = process.env.GRAVITYGUARD_DISABLED_FILE;
+  const prevPause = process.env.GRAVITYGUARD_PAUSE_FILE;
+  const disabledFile = path.join(dir, 'disabled');
+  const pauseFile = path.join(dir, 'pause.json');
+  process.env.GRAVITYGUARD_DISABLED_FILE = disabledFile;
+  process.env.GRAVITYGUARD_PAUSE_FILE = pauseFile;
+
+  try {
+    assert.equal(disabledFlagPath(), disabledFile);
+    assert.equal(fs.existsSync(disabledFile), false);
+
+    // Turn off
+    disableMaster();
+    assert.equal(fs.existsSync(disabledFile), true);
+    assert.equal(isMasterDisabled(), true);
+
+    // Toggle when disabled -> turns on
+    const activeResult = toggleMasterKillswitch();
+    assert.equal(activeResult, true);
+    assert.equal(fs.existsSync(disabledFile), false);
+
+    // Toggle when active -> turns off
+    const disabledResult = toggleMasterKillswitch();
+    assert.equal(disabledResult, false);
+    assert.equal(fs.existsSync(disabledFile), true);
+    assert.equal(isMasterDisabled(), true);
+
+    // Enable turns on
+    enableMaster();
+    assert.equal(fs.existsSync(disabledFile), false);
+  } finally {
+    if (prevDisabled === undefined) delete process.env.GRAVITYGUARD_DISABLED_FILE;
+    else process.env.GRAVITYGUARD_DISABLED_FILE = prevDisabled;
+    if (prevPause === undefined) delete process.env.GRAVITYGUARD_PAUSE_FILE;
+    else process.env.GRAVITYGUARD_PAUSE_FILE = prevPause;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

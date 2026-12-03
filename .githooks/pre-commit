@@ -1,5 +1,10 @@
 #!/bin/sh
 # GravityGuard Pre-Commit Hook (Stage 2: Local Repo Gate)
+
+# Master kill-switch check
+if [ -f "$HOME/.gravityguard/disabled" ]; then
+    exit 0
+fi
 # 1. Check for secret leaks
 # 1b. Block real local user paths (C:\Users\<name>\, /Users/<name>/, /home/<name>/) in added lines
 # 2. Enforce doc governance (CHANGELOG.md same-commit rule)

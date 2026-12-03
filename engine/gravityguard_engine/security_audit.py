@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 STATUSES = ("UNVERIFIED", "CONFIRMED_EXPLOITABLE", "PATCHED_VERIFIED")
 SARIF_SCHEMA = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
-DEFAULT_OUTPUT = Path(".gravityguard") / "reports" / "security-scan.sarif"
+DEFAULT_OUTPUT = Path.home() / ".gravityguard" / "reports" / "security-scan.sarif"
 SCANNED_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".sh", ".rb", ".php", ".java", ".go"}
 SKIP_DIRS = {".git", "node_modules", ".gravityguard", "__pycache__", "dist", "out", ".venv", "venv", "archives"}
 MAX_FILE_BYTES = 1_000_000

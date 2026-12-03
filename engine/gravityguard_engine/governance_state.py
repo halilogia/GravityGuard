@@ -11,49 +11,26 @@ from typing import Any, Dict, Optional, Tuple
 from .state_lock import StateLock, StateLockTimeout
 
 
-def get_governance_file_path(project_root: Optional[Path] = None) -> Path:
+def _central_runtime_dir() -> Path:
     override_dir = os.environ.get("GRAVITYGUARD_LOG_DIR")
-    if override_dir:
-        return Path(override_dir) / "governance.json"
-    if project_root is None:
-        project_root = Path.cwd()
-    runtime_dir = project_root / ".gravityguard" / "runtime"
+    p = Path(override_dir) if override_dir else Path.home() / ".gravityguard" / "runtime"
     try:
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-    except (IOError, OSError) as err:
-        _err = err
-        return runtime_dir / "governance.json"
-    return runtime_dir / "governance.json"
+        p.mkdir(parents=True, exist_ok=True)
+    except (IOError, OSError):
+        pass
+    return p
+
+
+def get_governance_file_path(project_root: Optional[Path] = None) -> Path:
+    return _central_runtime_dir() / "governance.json"
 
 
 def get_governance_lock_path(project_root: Optional[Path] = None) -> Path:
-    override_dir = os.environ.get("GRAVITYGUARD_LOG_DIR")
-    if override_dir:
-        return Path(override_dir) / "governance.lock"
-    if project_root is None:
-        project_root = Path.cwd()
-    runtime_dir = project_root / ".gravityguard" / "runtime"
-    try:
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-    except (IOError, OSError) as err:
-        _err = err
-        return runtime_dir / "governance.lock"
-    return runtime_dir / "governance.lock"
+    return _central_runtime_dir() / "governance.lock"
 
 
 def get_test_evidence_file_path(project_root: Optional[Path] = None) -> Path:
-    override_dir = os.environ.get("GRAVITYGUARD_LOG_DIR")
-    if override_dir:
-        return Path(override_dir) / "test_evidence_state.json"
-    if project_root is None:
-        project_root = Path.cwd()
-    runtime_dir = project_root / ".gravityguard" / "runtime"
-    try:
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-    except (IOError, OSError) as err:
-        _err = err
-        return runtime_dir / "test_evidence_state.json"
-    return runtime_dir / "test_evidence_state.json"
+    return _central_runtime_dir() / "test_evidence_state.json"
 
 
 _txn_context: ContextVar[Optional[Dict[str, Any]]] = ContextVar("_txn_context", default=None)

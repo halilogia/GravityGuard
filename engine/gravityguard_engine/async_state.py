@@ -118,11 +118,10 @@ def is_trusted_project_root(project_root: Path) -> bool:
         return False
 
 
-def get_runtime_dir(project_root: Path) -> Path:
-    """Returns the runtime state directory, creating it only for a trusted root."""
-    runtime_dir = project_root / ".gravityguard" / "runtime"
-    if is_trusted_project_root(project_root):
-        runtime_dir.mkdir(parents=True, exist_ok=True)
+def get_runtime_dir(project_root: Optional[Path] = None) -> Path:
+    """Returns the central runtime state directory (~/.gravityguard/runtime), ensuring no local .gravityguard folders are created."""
+    runtime_dir = Path.home() / ".gravityguard" / "runtime"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
     return runtime_dir
 
 

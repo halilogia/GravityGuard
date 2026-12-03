@@ -106,8 +106,8 @@ def write_delivery_receipt(
     category: str,
     evidence_details: Dict[str, Any]
 ) -> Optional[Path]:
-    """Writes a machine-readable delivery receipt to .gravityguard/runtime/delivery_receipt.json."""
-    runtime_dir = project_root / ".gravityguard" / "runtime"
+    """Writes a machine-readable delivery receipt to ~/.gravityguard/runtime/delivery_receipt.json."""
+    runtime_dir = Path.home() / ".gravityguard" / "runtime"
     try:
         runtime_dir.mkdir(parents=True, exist_ok=True)
         receipt_file = runtime_dir / "delivery_receipt.json"

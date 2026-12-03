@@ -46,12 +46,16 @@ def read_recent_diagnostics(target_file: str) -> List[Tuple[str, str]]:
 
     diagnostics_path = None
     try:
-        p = Path(target_file).resolve()
-        for parent in [p.parent] + list(p.parents):
-            cand = parent / ".gravityguard" / "runtime" / "diagnostics.json"
-            if cand.is_file():
-                diagnostics_path = cand
-                break
+        home_cand = Path.home() / ".gravityguard" / "runtime" / "diagnostics.json"
+        if home_cand.is_file():
+            diagnostics_path = home_cand
+        else:
+            p = Path(target_file).resolve()
+            for parent in [p.parent] + list(p.parents):
+                cand = parent / ".gravityguard" / "runtime" / "diagnostics.json"
+                if cand.is_file():
+                    diagnostics_path = cand
+                    break
     except (OSError, RuntimeError):
         return []
 

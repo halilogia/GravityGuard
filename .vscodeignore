@@ -35,7 +35,9 @@ media/*.png
 media/*.jpg
 KNOWLEDGE.md
 DESIGN.md
-screenshots/
+screenshots
+screenshots/**
+**/screenshots/**
 icon.ico
 bin/
 .pytest_cache/

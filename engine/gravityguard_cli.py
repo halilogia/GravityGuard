@@ -5,9 +5,6 @@
     gravityguard hooks approve <id>         review the diff, type the id to install it
     gravityguard hooks reject <id> [-r ..]  drop a proposal, keeping a receipt
     gravityguard hooks revert <id>          remove a hook an approval installed
-    gravityguard gate run tests -- <command>
-                                            run the command, record pass/fail from its exit code
-    gravityguard gate show                  print the recorded verification stages
     gravityguard approvals list             operations a rule blocked, waiting for the user's decision
     gravityguard approvals show <id>        what was blocked, which rule, how long the ticket lives
     gravityguard approvals allow <id>       lift the block for that one exact action (type the id)
@@ -28,7 +25,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gravityguard_engine import approvals as apr
 from gravityguard_engine import hook_proposals as hp
 from gravityguard_engine import pause_switch as ps
-from gravityguard_engine import verification_gate as vg
 
 
 def _print_view(view: dict) -> None:
@@ -69,21 +65,6 @@ def _debt(args) -> int:
         status_badge = "[GUVENLI]" if f["status"] == "LOCKED" else ("[IYILESTI]" if f["status"] == "IMPROVED" else "[REGRESYON / BLOKE]")
         print(f"  {f['path']:48} {f['current_loc']:4d} / {f['baseline_loc']:4d} LOC   +{f['debt_loc']:4d}   {status_badge}")
     return 1 if summary['total_regressions'] > 0 else 0
-
-
-def _gate(args) -> int:
-    root = Path(args.root).resolve()
-    if args.action == "run":
-        command = [part for part in args.command if part != "--"]
-        if args.stage not in vg.RUN_STAGES or not command:
-            print("Kullanım: gravityguard gate run tests -- <komut>", file=sys.stderr)
-            return 2
-        entry = vg.run_stage(root, args.stage, command)
-        print(f"{args.stage}: {entry['status']} ({entry['detail']})")
-        return 0 if entry["status"] == "pass" else 1
-    for line in vg.stage_summary(vg.load_report(root)):
-        print(line)
-    return 0
 
 
 def _pause(args) -> int:
@@ -151,16 +132,14 @@ def _approvals(args) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="gravityguard")
     sub = parser.add_subparsers(dest="group", required=True)
+    sub.add_parser("off", help="master kill-switch: completely disable GravityGuard")
+    sub.add_parser("on", help="master switch: completely enable GravityGuard")
+    sub.add_parser("status", help="show GravityGuard master status")
     hooks = sub.add_parser("hooks", help="agent hook proposals")
     hooks.add_argument("action", choices=("list", "show", "approve", "reject", "revert"))
     hooks.add_argument("id", nargs="?")
     hooks.add_argument("--root", default=os.getcwd(), help="project root (default: current folder)")
     hooks.add_argument("-r", "--reason", default="", help="reason for a rejection")
-    gate = sub.add_parser("gate", help="verification stages shown in the webview")
-    gate.add_argument("action", choices=("run", "show"))
-    gate.add_argument("stage", nargs="?", default="")
-    gate.add_argument("command", nargs=argparse.REMAINDER)
-    gate.add_argument("--root", default=os.getcwd(), help="project root (default: current folder)")
     pz = sub.add_parser("pause", help="switch GravityGuard off for a while (secrets/.env stay protected)")
     pz.add_argument("action", choices=("on", "off", "status"), help="off = pause, on = resume")
     pz.add_argument("--minutes", type=int, default=ps.DEFAULT_MINUTES, help=f"pause length (max {ps.MAX_MINUTES})")
@@ -180,12 +159,25 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
+    if args.group == "off":
+        ps.disable_master()
+        print("GravityGuard tamamen kapatıldı (Pasif). Kancalar, kurallar ve motor devre dışı.")
+        return 0
+    if args.group == "on":
+        ps.enable_master()
+        print("GravityGuard tamamen açıldı (Aktif). Kancalar, kurallar ve motor devrede.")
+        return 0
+    if args.group == "status":
+        disabled = ps.is_master_disabled()
+        if disabled:
+            print("GravityGuard: KAPALI (Pasif)")
+        else:
+            print("GravityGuard: AÇIK (Aktif)")
+        return 0
     if args.group == "pause":
         return _pause(args)
     if args.group == "approvals":
         return _approvals(args)
-    if args.group == "gate":
-        return _gate(args)
     if args.group == "debt":
         return _debt(args)
     root = Path(args.root).resolve()

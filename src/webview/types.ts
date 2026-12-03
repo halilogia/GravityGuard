@@ -3,7 +3,6 @@ import type { MemoryHubData } from '../knowledge';
 import type { HookProposalData } from './hook_proposals';
 import type { ApprovalView } from './approval_tickets';
 import type { AuditStats } from '../audit_stats';
-import type { GateStage } from '../verification_gate';
 
 export interface LogEvent {
   status?: string;
@@ -50,5 +49,4 @@ export interface GuardianViewModel {
   hookProposals?: HookProposalData; // agent hook proposals awaiting the user, and installed ones
   approvals?: ApprovalView[]; // operations a rule blocked, waiting for a one-click decision
   auditStats?: AuditStats; // permanent audit journal aggregated per time window, rule, agent and session
-  verificationGate?: GateStage[]; // shield and tests stages for this project
 }

@@ -69,3 +69,107 @@ def relax_output(out: str, floor: frozenset) -> str:
     if rule in floor or rule in ALWAYS_ON or rule == "GUARD_UNAVAILABLE":
         return out
     return json.dumps({"decision": "allow", "reason": f"[GG_PAUSED] {reason}"})
+
+
+def disabled_flag_path() -> Path:
+    override = os.environ.get("GRAVITYGUARD_DISABLED_FILE")
+    return Path(override) if override else Path.home() / ".gravityguard" / "disabled"
+
+
+def antigravity_config_path() -> Path:
+    return Path.home() / ".gemini" / "config" / "config.json"
+
+
+def set_antigravity_plugin_enabled(enabled: bool) -> bool:
+    try:
+        cfg_path = antigravity_config_path()
+        cfg = {}
+        if cfg_path.is_file():
+            try:
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            except Exception:
+                cfg = {}
+        if not isinstance(cfg, dict):
+            cfg = {}
+        plugins = cfg.setdefault("plugins", {})
+        if not isinstance(plugins, dict):
+            plugins = {}
+            cfg["plugins"] = plugins
+        gg = plugins.setdefault("gravityguard", {})
+        if not isinstance(gg, dict):
+            gg = {}
+            plugins["gravityguard"] = gg
+        gg["enabled"] = enabled
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+        return True
+    except Exception as err:
+        sys.stderr.write(f"[GravityGuard] Failed to update Antigravity config: {err}\n")
+        return False
+
+
+def disable_master() -> None:
+    p = disabled_flag_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("", encoding="utf-8")
+    set_antigravity_plugin_enabled(False)
+
+
+def enable_master() -> None:
+    try:
+        disabled_flag_path().unlink()
+    except OSError:
+        pass
+    resume()  # remove pause.json
+    set_antigravity_plugin_enabled(True)
+
+
+def is_master_disabled() -> bool:
+    if disabled_flag_path().is_file():
+        return True
+    try:
+        cfg_path = antigravity_config_path()
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if cfg.get("plugins", {}).get("gravityguard", {}).get("enabled") is False:
+                return True
+    except Exception:
+        pass
+    if status() is not None:
+        return True
+    return False
+
+
+def is_fully_disabled() -> tuple[bool, str]:
+    """Returns (True, reason) if GravityGuard is disabled or paused system-wide."""
+    # 1. Environment variable
+    if os.environ.get("GRAVITYGUARD_DISABLED") in ("1", "true", "TRUE"):
+        return True, "GRAVITYGUARD_DISABLED environment variable is set"
+
+    # 2. Antigravity configuration (~/.gemini/config/config.json)
+    try:
+        cfg_path = Path.home() / ".gemini" / "config" / "config.json"
+        if cfg_path.is_file():
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            plugins = cfg.get("plugins", {})
+            gg = plugins.get("gravityguard", {})
+            if isinstance(gg, dict) and gg.get("enabled") is False:
+                return True, "GravityGuard is disabled in Antigravity configuration"
+    except Exception:
+        pass
+
+    # 3. Global pause state (~/.gravityguard/pause.json)
+    try:
+        st = status()
+        if st is not None:
+            return True, f"GravityGuard is paused ({st.get('reason', '')})"
+    except Exception:
+        pass
+
+    # 4. Explicit disabled marker file (~/.gravityguard/disabled)
+    if (Path.home() / ".gravityguard" / "disabled").is_file():
+        return True, "GravityGuard disabled marker file present"
+
+    return False, ""
+

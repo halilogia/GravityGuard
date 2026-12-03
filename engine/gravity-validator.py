@@ -16,15 +16,60 @@ _ENGINE_DIR = os.path.dirname(os.path.abspath(__file__))
 if _ENGINE_DIR not in sys.path:
     sys.path.insert(0, _ENGINE_DIR)
 
+def _fast_disabled_check() -> None:
+    """Instant exit if GravityGuard is disabled in Antigravity or paused globally.
+    Prevents any filesystem operations, imports, or local .gravityguard folder creation."""
+    # 1. Environment variable
+    if os.environ.get("GRAVITYGUARD_DISABLED") in ("1", "true", "TRUE"):
+        print('{"decision": "allow", "reason": "[GG_DISABLED] GravityGuard disabled via environment variable"}')
+        sys.exit(0)
+
+    # 2. Antigravity plugin configuration (~/.gemini/config/config.json)
+    try:
+        cfg_path = os.path.expanduser("~/.gemini/config/config.json")
+        if os.path.isfile(cfg_path):
+            import json
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            plugins = cfg.get("plugins", {})
+            gg = plugins.get("gravityguard", {})
+            if isinstance(gg, dict) and gg.get("enabled") is False:
+                print('{"decision": "allow", "reason": "[GG_DISABLED] GravityGuard disabled in Antigravity config"}')
+                sys.exit(0)
+    except Exception:
+        pass
+
+    # 3. Global pause file (~/.gravityguard/pause.json)
+    try:
+        pause_file = os.environ.get("GRAVITYGUARD_PAUSE_FILE") or os.path.expanduser("~/.gravityguard/pause.json")
+        if os.path.isfile(pause_file):
+            import json
+            with open(pause_file, "r", encoding="utf-8") as f:
+                state = json.load(f)
+            until = float(state.get("until", 0))
+            import time
+            if until > time.time():
+                print('{"decision": "allow", "reason": "[GG_PAUSED] GravityGuard is paused globally"}')
+                sys.exit(0)
+    except Exception:
+        pass
+
+    # 4. Explicit disabled marker
+    if os.path.isfile(os.path.expanduser("~/.gravityguard/disabled")):
+        print('{"decision": "allow", "reason": "[GG_DISABLED] GravityGuard disabled marker present"}')
+        sys.exit(0)
+
+_fast_disabled_check()
+
 def _log_fatal(exc_text: str) -> None:
-    """Last-resort crash log; must stay import-free so it works when the engine is broken."""
+    """Last-resort crash log; only writes to central logs, NEVER to local directories."""
     from datetime import datetime
     argv = list(sys.argv)
     event = next((a for a in argv[1:] if a.startswith("--")), "unknown")
     entry = f"[{datetime.now().isoformat()}] hook_event={event} argv={argv!r}\n{exc_text}\n"
     for path in (
         os.path.expanduser("~/.gemini/config/plugins/gravityguard/logs/gravityguard_errors.log"),
-        os.path.join(".gravityguard", "runtime", "gravityguard_errors.log"),
+        os.path.expanduser("~/.gravityguard/runtime/gravityguard_errors.log"),
     ):
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -123,15 +123,17 @@ def finalize(out: str, stop: bool, conversation_id: str, action: dict | None = N
     `action` identifies the call that produced `out` (tool, target, command) so a rejection can be
     matched to a user approval for that one action.
     """
-    out = _apply_approvals(out, action)
     try:
         from . import pause_switch
         from .policy_integrity import MANDATORY_RULES
 
         if pause_switch.status():
-            return pause_switch.relax_output(out, MANDATORY_RULES)
+            relaxed = pause_switch.relax_output(out, MANDATORY_RULES)
+            if relaxed != out:
+                out = relaxed
     except Exception as pause_err:
         sys.stderr.write(f"[GravityGuard] pause check failed: {pause_err}\n")
+    out = _apply_approvals(out, action)
     try:
         from .rule_tips import enrich_hook_output
 
