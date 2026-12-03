@@ -19,6 +19,7 @@ Add the hook from [`plugin/claude-code/settings.example.json`](plugin/claude-cod
 
 **What it blocks:** leaked secrets (OpenAI, Anthropic, Gemini, Slack, GitHub, private keys) · silenced or deleted tests · silent `except: pass` · layer-boundary violations · god-files. Full list in the [rule matrix](#active-rule--evidence-matrix).
 
+[![Version](https://img.shields.io/badge/Version-1.5.0-blue.svg)](package.json)
 [![Antigravity Compatible](https://img.shields.io/badge/Antigravity%20IDE-Compatible-blue.svg)](https://antigravity.google/)
 [![Tests](https://img.shields.io/badge/Engine%20528%20%2B%20TS%20132-Passing-brightgreen.svg)]()
 [![Core Evaluator](https://img.shields.io/badge/Core%20Benchmark-Avg%20~0.1ms%20%7C%20p95%20%3C0.5ms-blue.svg)]()
@@ -135,6 +136,37 @@ python engine/governance_control.py scan --all --format text
 ```
 
 Flags: `--diff` (default) / `--all`, `--format sarif|json|text`, `--output <path>`. Exit code `1` when findings exist. Details: [docs/architecture/04-dual-speed-security.md](docs/architecture/04-dual-speed-security.md).
+
+## Tech Stack
+
+- **IDE Extension:** TypeScript (`ES2022`), VS Code / Antigravity Extension API (`^1.107.0`), Webview Live Monitor
+- **Rule & Governance Engine:** Python 3.10+ (100% standard library — shallow AST & regex heuristics, zero external pip dependencies), SARIF v2.1.0 reporting
+- **Integrations:** Claude Code hooks (`plugin/claude-code/`), Antigravity IDE hooks (`hooks.json`), OpenAI-compatible local AI gateways (`127.0.0.1:20128`)
+- **Testing:** Node.js built-in test runner (`npm test`) and Python `unittest` (`npm run test:engine`)
+
+## Project Structure
+
+```text
+GravityGuard/
+├── src/                # TypeScript extension host, Live Monitor webview, router client, intent classifier
+├── engine/             # Python deterministic rule engine (G0-G7, SRP, OE, ARCH, T1-T3, SARIF scan)
+├── plugin/             # Claude Code hook adapter and example settings
+├── tests/              # TypeScript / Node.js test suites
+├── tools/              # Packaging, IDE update, and architecture sync scripts
+├── docs/               # Security reviews, architecture specs, and operational guides
+├── media/              # Extension icons and README demo assets
+├── hooks.json          # Antigravity IDE hook definitions
+└── package.json        # Extension manifest and build/test scripts
+```
+
+## Verification & Testing
+
+```bash
+npm run build         # Compile TypeScript to dist/
+npm test              # Build + run TypeScript/Node.js test suite
+npm run test:engine   # Run Python rule engine unit tests
+npm run docs:arch:check
+```
 
 ---
 
