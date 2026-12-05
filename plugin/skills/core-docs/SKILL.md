@@ -77,6 +77,6 @@ Kullanıcının açıkça *"Bunu kaydet"*, *"Not al"* demesini **BEKLEMEKSİZİN
 
 1. **SecondBrain Obsidian (Tek Kaynak — Single Source of Truth)**:
    - Projelerin kök dizininde `brain/` klasörü tutulmaz.
-   - Tüm operasyonel hafıza, oturumlar ve artefaktlar `C:\Users\Halil Emre\Desktop\GitHub\SecondBrain\obsidian\projects\<Proje>\` altında yaşar.
+   - Tüm operasyonel hafıza, oturumlar ve artefaktlar `<SecondBrain>/obsidian/projects/<Proje>/` altında yaşar.
 2. **Görsel Kanıtlar (`screenshots/`)**:
    - Yalnızca projede somut ekran görüntüsü veya kayıt alındığında kök `screenshots/` klasörü oluşturulur (Sıfır Boş Klasör İlkesi).
