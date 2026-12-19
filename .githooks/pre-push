@@ -9,14 +9,22 @@ if [ -f "$HOME/.gravityguard/disabled" ]; then
     exit 0
 fi
 
+# One interpreter for every Python call; some hosts only ship python3.
+PY_BIN=""
+if command -v python >/dev/null 2>&1; then
+    PY_BIN="python"
+elif command -v python3 >/dev/null 2>&1; then
+    PY_BIN="python3"
+fi
+
 echo "================================================================="
 echo "🛡️  [Pre-Push Gate] GitHub'a push oncesi yerel kontroller yapiliyor..."
 echo "================================================================="
 
 # 1. GIZLI ANAHTAR / TOKEN SIZINTI KONTROLU
 echo " [1/2] Gizli anahtar / token sizintisi taraniyor..."
-if [ -f "engine/gravityguard_engine/publication_guard.py" ] && command -v python >/dev/null 2>&1; then
-    SCAN_BASES=""
+if [ -f "engine/gravityguard_engine/publication_guard.py" ] && [ -n "$PY_BIN" ]; then
+    SCAN_RANGES=""
     while read -r local_ref local_sha remote_ref remote_sha; do
         local_sha="${local_sha%$'\r'}"
         remote_sha="${remote_sha%$'\r'}"
@@ -43,10 +51,10 @@ if [ -f "engine/gravityguard_engine/publication_guard.py" ] && command -v python
         fi
         if [ -n "$base_sha" ]; then
             base_sha="${base_sha%$'\r'}"
-            SCAN_BASES="$SCAN_BASES $base_sha"
+            SCAN_RANGES="$SCAN_RANGES $base_sha:$local_sha"
         fi
     done
-    if ! python -c "import sys; sys.path.insert(0, 'engine'); from gravityguard_engine.publication_guard import scan_git_secrets; bases = sys.argv[1:]; findings = scan_git_secrets('.') if not bases else [f for b in bases for f in scan_git_secrets('.', base=b)]; sys.exit(1 if findings else 0)" $SCAN_BASES; then
+    if ! "$PY_BIN" -c "import sys; sys.path.insert(0, 'engine'); from gravityguard_engine.publication_guard import scan_git_secrets; ranges = sys.argv[1:]; findings = scan_git_secrets('.') if not ranges else [f for r in ranges for f in scan_git_secrets('.', base=r.split(':', 1)[0], head=r.split(':', 1)[1])]; sys.exit(1 if findings else 0)" $SCAN_RANGES; then
         echo ""
         echo "❌ [Pre-Push Gate] HATA: Gizli API anahtari veya token tespit edildi!"
         echo "   Guvenlik sizintisini ve GitHub CI patlamasini onlemek icin push IPTAL EDILDI."
@@ -69,7 +77,12 @@ echo " [2/2] Yerel testler ve kalite kontrolleri calistiriliyor..."
 
 # Node.js / TypeScript Projeleri
 if [ -f "package.json" ]; then
-    if npm run 2>/dev/null | grep -q " check$"; then
+    # Read the script names straight from package.json: `npm run` output and failures are not a
+    # reliable way to decide whether a gate exists (a missing script must not look like a pass).
+    has_npm_script() {
+        grep -qE "\"$1\"[[:space:]]*:" package.json 2>/dev/null
+    }
+    if has_npm_script check; then
         echo "   -> 'npm run check' calistiriliyor..."
         if ! npm run check; then
             echo ""
@@ -79,7 +92,7 @@ if [ -f "package.json" ]; then
             echo "================================================================="
             exit 1
         fi
-    elif npm run 2>/dev/null | grep -q " test$"; then
+    elif has_npm_script test; then
         if ! grep -q "echo \"Error: no test specified\"" package.json 2>/dev/null; then
             echo "   -> 'npm test' calistiriliyor..."
             if ! npm test; then
@@ -91,7 +104,7 @@ if [ -f "package.json" ]; then
             fi
         fi
     fi
-    if npm run 2>/dev/null | grep -q " test:engine$"; then
+    if has_npm_script test:engine; then
         echo "   -> 'npm run test:engine' calistiriliyor..."
         if ! npm run test:engine; then
             echo ""
@@ -104,13 +117,8 @@ if [ -f "package.json" ]; then
 fi
 
 # Python Projeleri
-if [ -d "tests" ] && [ ! -f "package.json" ]; then
+if [ -d "tests" ] && [ ! -f "package.json" ] && [ -n "$PY_BIN" ]; then
     echo "   -> Python test paketi calistiriliyor..."
-    if command -v python >/dev/null 2>&1; then
-        PY_BIN="python"
-    else
-        PY_BIN="python3"
-    fi
 
     if ! "$PY_BIN" -m unittest discover -s tests -p "test_*.py"; then
         echo ""

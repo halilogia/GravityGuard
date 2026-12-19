@@ -18,7 +18,51 @@ def _is_protected_path(path: str) -> bool:
     return is_protected_env_file(path) or bool(_PRIVATE_KEY_FILE.search(path))
 
 
-def scan_git_secrets(root: Path, staged_only: bool = False, require_repo: bool = False, base: str = "") -> list:
+def _add_unique(findings: list, finding: str) -> None:
+    if finding not in findings:
+        findings.append(finding)
+
+
+def _scan_commit_range(git, base: str, target: str) -> list:
+    """Scan every commit patch in base..target, not just the net diff.
+
+    A secret added in one commit and removed in a later one leaves base..target clean while it is
+    still in the pushed history, so each commit is diffed against its first parent.
+    """
+    findings = []
+    revs = git("rev-list", f"{base}..{target}")
+    if revs.returncode:
+        return ["[SECURITY_SCAN_UNAVAILABLE]: Could not enumerate commits in the pushed range"]
+    scanned = 0
+    for sha in revs.stdout.decode("utf-8", "replace").split():
+        parent = git("rev-parse", "--verify", "--quiet", f"{sha}^1")
+        parent_sha = parent.stdout.decode("utf-8", "replace").strip() if parent.returncode == 0 else ""
+        if parent_sha:
+            patch_args = ("diff", "--no-ext-diff", "--no-textconv", "--unified=0", parent_sha, sha, "--")
+            name_args = ("diff", "--name-only", "-z", parent_sha, sha, "--")
+        else:  # root commit: no first parent to diff against
+            patch_args = ("diff-tree", "--root", "--no-commit-id", "-p", "--no-ext-diff", "--no-textconv",
+                          "--unified=0", sha, "--")
+            name_args = ("diff-tree", "--root", "--no-commit-id", "-r", "--name-only", "-z", sha, "--")
+        proc = git(*patch_args)
+        scanned += len(proc.stdout)
+        if proc.returncode or scanned > MAX_SCAN_BYTES:
+            return ["[SECURITY_SCAN_UNAVAILABLE]: Git diff failed or exceeded the scan limit"]
+        added = "\n".join(line[1:] for line in proc.stdout.decode("utf-8", "replace").splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        blocked, reason, _ = check_g0_secret_leak(added)
+        if blocked:
+            _add_unique(findings, f"[G0_SECRET_LEAK]: Git added-text scan: {reason}")
+        names = git(*name_args)
+        if names.returncode:
+            return ["[SECURITY_SCAN_UNAVAILABLE]: Could not list changed files"]
+        if any(raw and _is_protected_path(raw.decode("utf-8", "surrogateescape")) for raw in names.stdout.split(b"\0")):
+            _add_unique(findings, "[G0_ENV_PROTECTION]: Git change set includes a protected credential file (.env / private key)")
+    return findings
+
+
+def scan_git_secrets(root: Path, staged_only: bool = False, require_repo: bool = False, base: str = "",
+                     head: str = "") -> list:
     """Return redacted findings; never place diff/file contents in diagnostics."""
     # Hooks pass a plain string ('.'); joining untracked names onto it crashed and read as a leak.
     root = Path(root)
@@ -32,7 +76,13 @@ def scan_git_secrets(root: Path, staged_only: bool = False, require_repo: bool =
         findings = []
         if base and not re.fullmatch(r"(?:[a-fA-F0-9]{40}|HEAD\^)", base):
             return ["[SECURITY_SCAN_UNAVAILABLE]: Invalid base revision"]
-        switches = [(base, "HEAD")] if base else [("--cached",)] if staged_only else [("--cached",), ()]
+        if base:
+            target = head or "HEAD"
+            if not re.fullmatch(r"(?:[a-fA-F0-9]{40}|HEAD)", target):
+                return ["[SECURITY_SCAN_UNAVAILABLE]: Invalid target revision"]
+            findings.extend(_scan_commit_range(git, base, target))
+            return findings
+        switches = [("--cached",)] if staged_only else [("--cached",), ()]
         for extra in switches:
             proc = git("diff", *extra, "--no-ext-diff", "--no-textconv", "--unified=0", "--")
             if proc.returncode or len(proc.stdout) > MAX_SCAN_BYTES:

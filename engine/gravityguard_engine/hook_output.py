@@ -104,10 +104,9 @@ def _apply_approvals(out: str, action: dict | None) -> str:
     if not rule or rule == "GUARD_UNAVAILABLE":
         return out  # an engine failure is not a policy decision; approving it would approve nothing
     key = approvals.action_key(rule, action)
-    live = approvals.approved(key)
+    live = approvals.consume_if_approved(key)
     if live:
-        approvals.consume(key)
-        left = max(0, int(live.get("remaining") or 1) - 1)
+        left = max(0, int(live.get("remaining") or 0))
         sys.stderr.write(f"[GravityGuard] user approval honoured: {key} ({rule}), uses left {left}\n")
         return json.dumps({"decision": "allow", "reason": f"[GG_APPROVED] {rule}: user approved this action ({key}). {reason}"})
     approvals.record_block(rule, reason, action)

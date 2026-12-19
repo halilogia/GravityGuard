@@ -16,7 +16,10 @@ import os
 import re
 import sys
 import time
+import uuid
 from pathlib import Path
+
+from .state_lock import StateLock
 
 DEFAULT_TTL_MINUTES = 30
 MAX_TTL_MINUTES = 120
@@ -124,9 +127,21 @@ def _read(path: Path) -> dict | None:
 
 def _write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, path)
+    # Unique per writer: a fixed ".tmp" name lets concurrent writers clobber or lock each other out.
+    temp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temp, path)
+    finally:
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+
+
+def _store_lock(path: Path) -> StateLock:
+    """Cross-process lock beside the store so read-modify-write on one ticket is serialized."""
+    return StateLock(path.parent / ".approvals.lock", timeout=5.0)
 
 
 def _prune(folder: Path) -> None:
@@ -188,31 +203,56 @@ def record_block(rule: str, reason: str, action: dict | None, ttl_minutes: int =
     return ticket
 
 
+def _live(receipt: dict | None, now: float | None = None) -> bool:
+    moment = _now() if now is None else now
+    if not receipt or receipt.get("status") != "approved":
+        return False
+    if float(receipt.get("expires_at") or 0) <= moment:
+        return False
+    return int(receipt.get("remaining") or 0) > 0
+
+
 def approved(key: str, now: float | None = None) -> dict | None:
     """The live approval for this fingerprint, or None (missing, denied, expired, already used)."""
     receipt = _read(receipt_path(key))
-    if not receipt or receipt.get("status") != "approved":
-        return None
-    moment = _now() if now is None else now
-    if float(receipt.get("expires_at") or 0) <= moment:
-        return None
-    if int(receipt.get("remaining") or 0) <= 0:
-        return None
-    return receipt
+    return receipt if _live(receipt, now) else None
 
 
-def consume(key: str) -> dict | None:
-    """Spend one use of an approval. A one-shot ticket ends up `consumed`."""
-    receipt = _read(receipt_path(key))
-    if not receipt:
-        return None
+def _spend(receipt: dict) -> dict:
     remaining = max(0, int(receipt.get("remaining") or 0) - 1)
     receipt["remaining"] = remaining
     receipt["used_at"] = _now()
     if remaining <= 0:
         receipt["status"] = "consumed"
-    _write(receipt_path(key), receipt)
     return receipt
+
+
+def consume(key: str) -> dict | None:
+    """Spend one use of an approval. A one-shot ticket ends up `consumed`."""
+    path = receipt_path(key)
+    with _store_lock(path):
+        receipt = _read(path)
+        if not receipt:
+            return None
+        _spend(receipt)
+        _write(path, receipt)
+        return receipt
+
+
+def consume_if_approved(key: str, now: float | None = None) -> dict | None:
+    """Atomically check liveness and spend one use, so a one-shot ticket cannot be spent twice.
+
+    Returns the receipt after spending (its `remaining` is the uses left), or None when the ticket
+    is missing, denied, expired or already spent.
+    """
+    path = receipt_path(key)
+    with _store_lock(path):
+        receipt = _read(path)
+        if not _live(receipt, now):
+            return None
+        _spend(receipt)
+        _write(path, receipt)
+        return receipt
 
 
 def list_pending() -> list[dict]:

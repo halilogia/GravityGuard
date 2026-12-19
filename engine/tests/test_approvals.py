@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from gravityguard_engine import approvals as apr
@@ -97,6 +98,20 @@ class ApprovalTicketTest(unittest.TestCase):
                         "python engine/approval_control.py",
                         "echo {} > ~/.gravityguard/approvals/receipts/abc.json"):
             self.assertIn("POLICY_INTEGRITY", check_shell_command({"command": command}), command)
+
+    def test_parallel_one_shot_consumption_spends_once(self):
+        ticket = apr.record_block(RULE, "x", ACTION)
+        apr.approve(ticket["id"], actor="test", uses=1)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: apr.consume_if_approved(ticket["id"]), range(8)))
+
+        won = [r for r in results if r]
+        self.assertEqual(len(won), 1, results)
+        self.assertEqual(won[0]["status"], "consumed")
+        self.assertEqual(won[0]["remaining"], 0)
+        self.assertIsNone(apr.approved(ticket["id"]))
+        self.assertEqual(list(apr.receipt_path(ticket["id"]).parent.glob("*.tmp")), [])
 
     def test_receipt_store_is_not_agent_writable(self):
         receipt = Path.home() / ".gravityguard" / "approvals" / "receipts" / "k.json"

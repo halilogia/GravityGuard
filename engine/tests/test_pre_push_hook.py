@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,6 +43,7 @@ class PrePushHookTests(unittest.TestCase):
         self.env = os.environ.copy()
         self.env["HOME"] = str(self.home)
         self.env["USERPROFILE"] = str(self.home)
+        self.env["GG_TEST_PYTHON"] = sys.executable
         self.git("init", "-q")
         self.git("config", "user.email", "prepush-test@example.com")
         self.git("config", "user.name", "Pre-Push Test")
@@ -96,8 +98,8 @@ class PrePushHookTests(unittest.TestCase):
         proc.stderr = proc.stderr.decode("utf-8", "replace")
         return proc
 
-    def push_line(self, local_sha, remote_sha):
-        return f"refs/heads/main {local_sha} refs/heads/main {remote_sha}\n"
+    def push_line(self, local_sha, remote_sha, ref="refs/heads/main"):
+        return f"{ref} {local_sha} {ref} {remote_sha}\n"
 
     def test_multicommit_push_blocks_secret_committed_before_head(self):
         self.install_engine()
@@ -109,6 +111,60 @@ class PrePushHookTests(unittest.TestCase):
 
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("Gizli API anahtari", proc.stdout)
+
+    def test_secret_added_then_removed_mid_push_blocks(self):
+        self.install_engine()
+        base = self.commit("base", {"README.md": "clean base\n"})
+        self.commit("add secret", {"leak.txt": _SECRET + "\n"})
+        head = self.commit("scrub secret", {"leak.txt": "removed\n"})
+
+        proc = self.run_hook(self.push_line(head, base))
+
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("Gizli API anahtari", proc.stdout)
+
+    def test_non_head_branch_push_scans_the_pushed_branch(self):
+        self.install_engine()
+        base = self.commit("base", {"README.md": "clean base\n"})
+        self.git("checkout", "-q", "-b", "feature")
+        feature = self.commit("feature secret", {"leak.txt": _SECRET + "\n"})
+        self.git("checkout", "-q", "-")
+        clean_head = self.git("rev-parse", "HEAD").stdout.strip()
+        self.assertNotEqual(feature, clean_head)
+
+        proc = self.run_hook(self.push_line(feature, base, ref="refs/heads/feature"))
+
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("Gizli API anahtari", proc.stdout)
+
+    def test_python3_only_environment_still_scans_secrets(self):
+        self.install_engine()
+        shim = self.root / "py3only-bin"
+        shim.mkdir()
+        git_bin = shutil.which("git")
+        self.assertIsNotNone(git_bin, "git must be on PATH")
+        for name, target in (("git", git_bin), ("python3", sys.executable)):
+            wrapper = shim / name
+            wrapper.write_text(f'#!/bin/sh\nexec "{Path(target).as_posix()}" "$@"\n', encoding="utf-8")
+            wrapper.chmod(0o755)
+        env = self.env.copy()
+        env["PATH"] = str(shim)
+        base = self.commit("base", {"README.md": "clean base\n"})
+        self.commit("secret", {"leak.txt": _SECRET + "\n"})
+        # HEAD is clean again, so only the python3-driven history scan can catch this push.
+        head = self.commit("scrub", {"leak.txt": "removed\n"})
+
+        proc = subprocess.run(
+            [_BASH, str(self.hook)],
+            cwd=self.repo,
+            env=env,
+            input=self.push_line(head, base).encode("utf-8"),
+            capture_output=True,
+        )
+        out = proc.stdout.decode("utf-8", "replace") + proc.stderr.decode("utf-8", "replace")
+
+        self.assertEqual(proc.returncode, 1, out)
+        self.assertIn("Gizli API anahtari", out)
 
     def test_clean_multicommit_push_passes(self):
         self.install_engine()
@@ -148,13 +204,21 @@ class PrePushHookTests(unittest.TestCase):
             "version": "1.0.0",
             "scripts": {
                 "test": "node -e \"console.log('node tests ok')\"",
-                "test:engine": "python -m unittest discover -s engine -t engine -p \"test_*.py\"",
+                "test:engine": "node engine_runner.js",
             },
         }
+        runner = (
+            "const { spawnSync } = require('child_process');\n"
+            "const r = spawnSync(process.env.GG_TEST_PYTHON,\n"
+            "  ['-m', 'unittest', 'discover', '-s', 'engine', '-t', 'engine', '-p', 'test_*.py'],\n"
+            "  { stdio: 'inherit' });\n"
+            "process.exit(r.status === null ? 1 : r.status);\n"
+        )
         self.commit(
             "node project",
             {
                 "package.json": json.dumps(package, indent=2) + "\n",
+                "engine_runner.js": runner,
                 "engine/test_engine_health.py": engine_test,
             },
         )
