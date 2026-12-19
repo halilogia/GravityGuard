@@ -3,7 +3,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 
 # ============================================================================
@@ -119,9 +119,11 @@ def is_trusted_project_root(project_root: Path) -> bool:
 
 
 def get_runtime_dir(project_root: Optional[Path] = None) -> Path:
-    """Returns the central runtime state directory (~/.gravityguard/runtime), ensuring no local .gravityguard folders are created."""
-    runtime_dir = Path.home() / ".gravityguard" / "runtime"
-    runtime_dir.mkdir(parents=True, exist_ok=True)
+    """Returns the runtime state directory, creating it only for a trusted root."""
+    root = project_root or Path.cwd()
+    runtime_dir = root / ".gravityguard" / "runtime"
+    if is_trusted_project_root(root):
+        runtime_dir.mkdir(parents=True, exist_ok=True)
     return runtime_dir
 
 

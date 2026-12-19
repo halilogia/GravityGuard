@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       # The committed lockfile pins the dependency tree across platforms.
       - uses: actions/setup-node@v4
@@ -65,4 +65,18 @@ jobs:
         run: python tools/verify_doc_governance.py --all
 
       - name: "Secret gate for added text"
-        run: python tools/check_secrets.py --base HEAD^
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="HEAD^"
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            BASE="$PUSH_BEFORE"
+          elif [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE" ]; then
+            BASE="$PR_BASE"
+          elif ! git rev-parse --verify --quiet HEAD^ >/dev/null 2>&1; then
+            BASE="$(git hash-object -t tree /dev/null)"
+          fi
+          python tools/check_secrets.py --base "$BASE"

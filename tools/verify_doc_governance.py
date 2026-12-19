@@ -127,9 +127,38 @@ def verify_doc_governance(staged_only: bool = True) -> Tuple[bool, List[str]]:
     return is_clean, violations
 
 
+def find_changelog_duplicates(changelog_path: Path) -> List[str]:
+    """Report repeated [Unreleased] headings and duplicate CHANGELOG entry lines."""
+    if not changelog_path.exists():
+        return []
+    try:
+        lines = changelog_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    errors = []
+    unreleased = sum(1 for line in lines if line.strip() == "## [Unreleased]")
+    if unreleased > 1:
+        errors.append("\U0001f6d1 [CHANGELOG DUPLICATE] %d '## [Unreleased]' headings found." % unreleased)
+    seen = {}
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped in ("---", ">", "***") or set(stripped) <= set("|-: "):
+            continue
+        if stripped in seen:
+            preview = stripped[:80] + ("..." if len(stripped) > 80 else "")
+            errors.append("\U0001f6d1 [CHANGELOG DUPLICATE] line %d repeats line %d: %s" % (number, seen[stripped], preview))
+        else:
+            seen[stripped] = number
+    return errors
+
+
 def main():
     staged_only = "--all" not in sys.argv
     is_clean, messages = verify_doc_governance(staged_only=staged_only)
+    duplicate_errors = find_changelog_duplicates(get_git_root() / "CHANGELOG.md")
+    if duplicate_errors:
+        is_clean = False
+        messages.extend(duplicate_errors)
 
     for msg in messages:
         print(msg)

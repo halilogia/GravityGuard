@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -77,7 +78,8 @@ def disabled_flag_path() -> Path:
 
 
 def antigravity_config_path() -> Path:
-    return Path.home() / ".gemini" / "config" / "config.json"
+    override = os.environ.get("GRAVITYGUARD_ANTIGRAVITY_CONFIG")
+    return Path(override) if override else Path.home() / ".gemini" / "config" / "config.json"
 
 
 def set_antigravity_plugin_enabled(enabled: bool) -> bool:
@@ -148,7 +150,7 @@ def is_fully_disabled() -> tuple[bool, str]:
 
     # 2. Antigravity configuration (~/.gemini/config/config.json)
     try:
-        cfg_path = Path.home() / ".gemini" / "config" / "config.json"
+        cfg_path = antigravity_config_path()
         if cfg_path.is_file():
             with open(cfg_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
@@ -168,7 +170,7 @@ def is_fully_disabled() -> tuple[bool, str]:
         pass
 
     # 4. Explicit disabled marker file (~/.gravityguard/disabled)
-    if (Path.home() / ".gravityguard" / "disabled").is_file():
+    if disabled_flag_path().is_file():
         return True, "GravityGuard disabled marker file present"
 
     return False, ""

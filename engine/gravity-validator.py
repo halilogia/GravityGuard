@@ -26,7 +26,7 @@ def _fast_disabled_check() -> None:
 
     # 2. Antigravity plugin configuration (~/.gemini/config/config.json)
     try:
-        cfg_path = os.path.expanduser("~/.gemini/config/config.json")
+        cfg_path = os.environ.get("GRAVITYGUARD_ANTIGRAVITY_CONFIG") or os.path.expanduser("~/.gemini/config/config.json")
         if os.path.isfile(cfg_path):
             import json
             with open(cfg_path, "r", encoding="utf-8") as f:
@@ -55,11 +55,13 @@ def _fast_disabled_check() -> None:
         pass
 
     # 4. Explicit disabled marker
-    if os.path.isfile(os.path.expanduser("~/.gravityguard/disabled")):
+    disabled_file = os.environ.get("GRAVITYGUARD_DISABLED_FILE") or os.path.expanduser("~/.gravityguard/disabled")
+    if os.path.isfile(disabled_file):
         print('{"decision": "allow", "reason": "[GG_DISABLED] GravityGuard disabled marker present"}')
         sys.exit(0)
 
-_fast_disabled_check()
+if __name__ == "__main__":
+    _fast_disabled_check()
 
 def _log_fatal(exc_text: str) -> None:
     """Last-resort crash log; only writes to central logs, NEVER to local directories."""
