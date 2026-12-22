@@ -104,12 +104,20 @@ def _apply_approvals(out: str, action: dict | None) -> str:
     if not rule or rule == "GUARD_UNAVAILABLE":
         return out  # an engine failure is not a policy decision; approving it would approve nothing
     key = approvals.action_key(rule, action)
-    live = approvals.consume_if_approved(key)
+    try:
+        live = approvals.consume_if_approved(key)
+    except Exception as consume_err:
+        sys.stderr.write(f"[GravityGuard] approval lookup failed: {consume_err}\n")
+        return out
     if live:
         left = max(0, int(live.get("remaining") or 0))
         sys.stderr.write(f"[GravityGuard] user approval honoured: {key} ({rule}), uses left {left}\n")
         return json.dumps({"decision": "allow", "reason": f"[GG_APPROVED] {rule}: user approved this action ({key}). {reason}"})
-    approvals.record_block(rule, reason, action)
+    try:
+        approvals.record_block(rule, reason, action)
+    except Exception as record_err:
+        sys.stderr.write(f"[GravityGuard] could not record approval ticket: {record_err}\n")
+        return out
     hint = (f"\nOnay: kullanıcı bu işlemi IDE bildirimindeki veya GravityGuard panelindeki 'Bir kez izin ver' "
             f"düğmesiyle açabilir (id {key}, tek kullanımlık, {approvals.DEFAULT_TTL_MINUTES} dk). "
             "Onay verilmezse kural yürürlükte kalır.")

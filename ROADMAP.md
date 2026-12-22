@@ -6,10 +6,10 @@
 
 | Durum | Sürüm | Nerede |
 |---|---|---|
-| Yayınlandı | **v1.5.0** (2026-11-02) | GitHub Releases · `CHANGELOG.md` → `## [1.5.0]` |
-| Önceki | v1.4.18 (2026-10-21) | GitHub Releases |
+| Yayınlandı | **v1.6.0** (2026-12-22) | GitHub Releases · `CHANGELOG.md` → `## [1.6.0]` |
+| Önceki | v1.5.0 (2026-11-02) | GitHub Releases |
 | Makine katmanı / repo araçları (`.vsix` içinde değil) | secret safety net, plugin senkronizasyonu, hijyen | `CHANGELOG.md` → `Appendix` |
-| Sıradaki hedef | v1.4.0 (aşağıda) |
+| Sıradaki hedef | v1.7.0 (aşağıdaki açık maddeler) |
 
 **Değişmez çerçeve:** 4 katmanlı savunma (ADR-001), `<10ms` hızlı koruma bütçesi ve
 aşağıdaki anti-hedefler. Bir fikir bu çerçeveyi ihlal ediyorsa fikir değildir.
@@ -38,7 +38,7 @@ politika değişikliği; o zaman da buraya bir `[ ]` madde olarak döner.
 
 ---
 
-## 1. Intent Classifier Follow-Up'ları (v1.4.0 adayı)
+## 1. Intent Classifier Follow-Up'ları (sonraki sürüm adayı)
 
 - [ ] **4. mod eklenmeli mi?** Aday: `test` (yalnızca test yaz/sar, üretim koduna dokunma)
       ve `explain` (kod oku, hiçbir şey değiştirme). Karar ölçütü: yönlendirme
@@ -53,7 +53,7 @@ politika değişikliği; o zaman da buraya bir `[ ]` madde olarak döner.
 
 ---
 
-## 2. Pre-Hook Architecture Whisperer (v1.4.0 adayı)
+## 2. Pre-Hook Architecture Whisperer (sonraki sürüm adayı)
 
 Amaç: agent kodu yazmadan **önce** aktif katman sınırlarını ve mimari kuralları
 prompt bağlamına sokmak. Kanal kararı verildi (`ARCHITECTURE` 3.3.1 → `CHANGELOG`
@@ -69,7 +69,7 @@ prompt bağlamına sokmak. Kanal kararı verildi (`ARCHITECTURE` 3.3.1 → `CHAN
       olamaz (Anti-Goal 5). `G4` engellemeye devam ederken `ARCH_CONTEXT` yalnızca
       bağlam verir.
 
-## 2.1 Complexity Heuristics — Yeni Kural Eklemeden Önce Ölçüm (v1.4.0 adayı)
+## 2.1 Complexity Heuristics - Yeni Kural Eklemeden Önce Ölçüm (sonraki sürüm adayı)
 
 Mevcut adaylar: forwarding wrapper katmanı, tek implementasyonlu soyutlama,
 bağımlılık artışı (dependency creep).
@@ -92,21 +92,16 @@ bağımlılık artışı (dependency creep).
 
 ## 2.2 `run_command` Mutation Detection (P3-02)
 
-- [ ] Dar ön filtre: `Remove-Item`, `del`, `rmdir`, `rm`, `move`, `Move-Item`,
-      `Set-Content`, `Out-File`, `Add-Content`.
-- [ ] **Her terminal komutunu derin analiz etme.** Fast-path izin listesi:
-      `git status/diff/log/show`, `python -c`, `blender --background --python`,
-      `npm`, `pytest`.
-- [ ] **Bypass'in hâlâ mümkün olduğu açıkça yazılacak**: `python x.py` içinde
-      `os.remove`, `blender --python` script'leri. Bu kural gözle görünür yolları
-      kapatır, hepsini değil. Vaat edilenden azını vaat et.
+> **Teslim edildi:** yazma, taşıma ve silme komutları `shell_control_guard.py` ile
+> `[POLICY_INTEGRITY]` olarak engelleniyor; kapsam, kaçış yolları ve bilinen sınırlar
+> `CHANGELOG.md` → "Shell evasion of the file-tool guard closed" kaydında yazılı.
+> Komut `args.command` olarak geliyor; varsayım değil, motor ve testlerle doğrulandı.
+> Aşağıda yalnızca açık kalan madde var.
+
 - [ ] Performans **gerçek bir kodlama oturumunda** ölçülecek — bu repo'nun log'u
       değil: kayıtlı ölçüm, oturumun kendi tanıklığıyla (`git ~%30,7`,
       keyfi Python/Blender çalıştırma ~%28,5, dosya mutasyonu ~%2`) teşhis
       komutlarıyla kirlenmiş.
-- [ ] Karar noktası: `run_command` hook'ta `args.command` olarak mı geliyor, yoksa
-      ayrı mı? Doğrulanmadan yazılmamalı — 1.2.5'te hatırlanıldığı gibi hook'un
-      payload şeması tahminle değil, ölçümle konuşulmalı.
 
 ## 2.3 Controlled Test Maintenance Mode (P3-01)
 

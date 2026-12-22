@@ -308,7 +308,7 @@ def build_report(root: Path, findings: List[Finding], file_hashes: Dict[str, str
     }
 
 
-def to_sarif(findings: List[Finding], binding: Optional[Dict[str, Any]] = None, tool_version: str = "1.4.18") -> Dict[str, Any]:
+def to_sarif(findings: List[Finding], binding: Optional[Dict[str, Any]] = None, tool_version: str = "1.6.0") -> Dict[str, Any]:
     """OASIS SARIF v2.1.0 log. Findings are deduplicated by (rule, file, line)."""
     findings = dedupe(findings)
     used = sorted({f.rule_id for f in findings})

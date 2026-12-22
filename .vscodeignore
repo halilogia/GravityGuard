@@ -33,6 +33,13 @@ media/*.png
 !media/icon.png
 !media/demo.png
 media/*.jpg
+media/*.svg
+!media/shield.svg
+!media/demo.svg
+*.ico
+**/*.ico
+PRD.md
+PHILOSOPHY.md
 KNOWLEDGE.md
 DESIGN.md
 screenshots
@@ -83,7 +90,8 @@ TASKS.md
 hooks.json
 *.bat
 *.ps1
-*.bak
+*.exe
+**/*.bak
 *.tmp
 
 # --- Kullaniciya GEREKLI olanlar (haric tutulmaz) ---

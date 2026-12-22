@@ -19,9 +19,9 @@ Add the hook from [`plugin/claude-code/settings.example.json`](plugin/claude-cod
 
 **What it blocks:** leaked secrets (OpenAI, Anthropic, Gemini, Slack, GitHub, private keys) · silenced or deleted tests · silent `except: pass` · layer-boundary violations · god-files. Full list in the [rule matrix](#active-rule--evidence-matrix).
 
-[![Version](https://img.shields.io/badge/Version-1.5.0-blue.svg)](package.json)
+[![Version](https://img.shields.io/badge/Version-1.6.0-blue.svg)](package.json)
 [![Antigravity Compatible](https://img.shields.io/badge/Antigravity%20IDE-Compatible-blue.svg)](https://antigravity.google/)
-[![Tests](https://img.shields.io/badge/Engine%20528%20%2B%20TS%20132-Passing-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Engine%20739%20%2B%20TS%20194-Passing-brightgreen.svg)]()
 [![Core Evaluator](https://img.shields.io/badge/Core%20Benchmark-Avg%20~0.1ms%20%7C%20p95%20%3C0.5ms-blue.svg)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9%20%7C%20ES2022-blue.svg)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20%7C%20Zero%20Dependencies-brightgreen.svg)](https://www.python.org/)

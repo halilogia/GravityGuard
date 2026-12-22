@@ -71,12 +71,10 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          BASE="HEAD^"
+          BASE="$(git hash-object -t tree /dev/null)"
           if [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
             BASE="$PUSH_BEFORE"
           elif [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE" ]; then
             BASE="$PR_BASE"
-          elif ! git rev-parse --verify --quiet HEAD^ >/dev/null 2>&1; then
-            BASE="$(git hash-object -t tree /dev/null)"
           fi
           python tools/check_secrets.py --base "$BASE"

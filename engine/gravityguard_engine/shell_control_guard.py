@@ -27,7 +27,7 @@ _WRITE_API = re.compile(
 _DESTROY = frozenset({"rm", "del", "erase", "rd", "rmdir", "remove-item", "ri", "mv", "move", "move-item", "mi",
                       "rename-item", "rni", "ren", "unlink", "shred", "truncate"})
 _WRITE = frozenset({"set-content", "sc", "add-content", "ac", "out-file", "clear-content", "clc", "new-item", "ni",
-                    "tee", "tee-object", "robocopy", "xcopy"})
+                    "tee", "tee-object", "robocopy", "xcopy", "touch"})
 _COPY = frozenset({"cp", "copy", "copy-item", "cpi"})
 _INTERPRETERS = frozenset({"python", "python3", "py", "pythonw", "node", "deno", "bun", "ruby", "perl", "php", "bash",
                            "sh", "zsh", "pwsh", "powershell", "cmd", "wscript", "cscript"})

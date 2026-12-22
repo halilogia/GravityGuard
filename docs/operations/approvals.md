@@ -6,17 +6,26 @@ bağlıdır, süresi dolara ve o çağrıda tükenir.
 
 ## Akış
 
-1. **Kural reddeder.** Cevabın sonunda bilet kimliği görünür:
-   `Onay: kullanıcı yalnızca bu işlemi \`gravityguard approvals allow <id>\` ile açabilir`.
-   Bilet `~/.gravityguard/approvals/pending/<id>.json` dosyasına yazılır.
-2. **Kullanıcı inceler.** `gravityguard approvals list` bekleyen biletleri, `gravityguard approvals show <id>`
-   hangi kuralın neyi engellediğini gösterir.
-3. **Kullanıcı karar verir.** `gravityguard approvals allow <id>` engeli kaldırır; kimliğin elle yazılması
-   istenir. `gravityguard approvals deny <id>` engeli korur. Panelde de aynı düğmeler var
-   (`engine/approval_control.py`).
+1. **Kural reddeder.** Cevabın sonunda bilet kimliği ve kararın nerede verileceği görünür:
+   `Onay: kullanıcı bu işlemi IDE bildirimindeki veya GravityGuard panelindeki 'Bir kez izin ver'
+   düğmesiyle açabilir (id <id>, tek kullanımlık, 30 dk)`.
+   Bilet `~/.gravityguard/approvals/pending/<id>.json` dosyasına yazılır (hook'lar
+   `GRAVITYGUARD_LOG_DIR` ayarlıysa `.../logs/gravityguard/approvals/pending/` altına yazar).
+2. **Kullanıcı inceler.** Panelin **Engellenen işlemler** listesi, IDE'nin sağ alt bildirimi veya
+   `gravityguard approvals list` bekleyen biletleri gösterir; `gravityguard approvals show <id>`
+   hangi kuralın neyi engellediğini anlatır. Biletler bilinen tüm depolar taranarak bulunur.
+3. **Kullanıcı karar verir.** Bildirimdeki veya paneldeki **Bir kez izin ver** düğmesi engeli kaldırır;
+   **Reddet** engeli korur. Terminalden `gravityguard approvals allow <id>` aynı işi yapar ve kimliğin
+   elle yazılmasını ister; `gravityguard approvals deny <id>` reddi kayda geçirir. Karar, güvenilir
+   `engine/approval_control.py` yolundan yazılır.
 4. **Onay tükenir.** Varsayılan 30 dakika, en fazla 120 dakika; varsayılan 1 kullanım, en fazla 10
    (`--minutes`, `--uses`). Süre dolunca veya kullanım bitince engel kendiliğinden geri gelir.
    `gravityguard approvals revoke <id>` kullanılmamış onayı geri alır.
+
+Karar ve tüketim aynı depo kilidi altında yapılır: `approve`, `reject`, `revoke` ve
+`consume_if_approved` aynı kilidi paylaşır, bu yüzden tek kullanımlık bir bilet iki kez harcanamaz ve
+harcanırken geri alınamaz. Kilit alınamazsa ret kararı korunur; hata stderr'e yazılır ve engel
+gevşetilmez.
 
 ## Parmak izi
 

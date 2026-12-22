@@ -2,6 +2,7 @@
 """Unit tests for tools/generate_architecture.py."""
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -98,9 +99,20 @@ class GenerateArchitectureTests(unittest.TestCase):
             ga.main(["--output", "OUT.md"], root=self.root)
         out = self.root / "OUT.md"
         lines = out.read_text(encoding="utf-8").splitlines()
-        lines = [ga.DATE_PREFIX + " 1999-01-01" if l.startswith(ga.DATE_PREFIX) else l for l in lines]
+        lines = [re.sub(r"\d{4}-\d{2}-\d{2}", "1999-01-01", l) if l.startswith(ga.DATE_PREFIX) else l for l in lines]
         out.write_text("\n".join(lines), encoding="utf-8")
         self.assertEqual(ga.check(self.root, "OUT.md")[0], 0)
+
+    def test_sync_updates_when_only_the_version_changes(self):
+        with redirect_stdout(io.StringIO()):
+            ga.main(["--sync"], root=self.root)
+        before = (self.root / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        self.assertIn("9.9.9", before)
+        _write(self.root, "package.json", '{"version": "9.9.10"}')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(ga.main(["--sync"], root=self.root), 0)
+        after = (self.root / "ARCHITECTURE.md").read_text(encoding="utf-8")
+        self.assertIn("9.9.10", after)
 
     def test_check_detects_stale(self):
         with redirect_stdout(io.StringIO()):

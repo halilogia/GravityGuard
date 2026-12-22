@@ -288,7 +288,8 @@ def sync_architecture(root, target="ARCHITECTURE.md", today=None):
 
 
 def _strip_date(text):
-    return "\n".join(l for l in text.splitlines() if not l.startswith(DATE_PREFIX))
+    """Ignore the generation date only; the version on the same line must still count as drift."""
+    return "\n".join(re.sub(r"\b\d{4}-\d{2}-\d{2}\b", "<date>", line) for line in text.splitlines())
 
 
 def check(root, output):

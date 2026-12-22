@@ -405,19 +405,19 @@ flowchart TD
 <!-- ARCH-AUTO:START (tools/generate_architecture.py --sync; elle düzenlemeyin) -->
 ## Otomatik Metrikler (Stop hook ile güncellenir)
 
-> Üretim tarihi: 2026-11-12 — sürüm 1.5.0
+> Üretim tarihi: 2026-12-22 — sürüm 1.6.0
 
-- Toplam dosya: **222**, dolu satır: **33281**
-- Test dosyası: **74**, test sayısı: **761**
+- Toplam dosya: **214**, dolu satır: **33953**
+- Test dosyası: **75**, test sayısı: **777**
 
 | Katman | Dosya | Dolu satır |
 |---|---:|---:|
-| Tier 1 Fast-Path Guardrail | 5 | 838 |
+| Tier 1 Fast-Path Guardrail | 5 | 883 |
 | Tier 4 Deep-Path Güvenlik Denetçisi | 1 | 417 |
 | Yönetişim & Yaşam Döngüsü | 4 | 777 |
 | Extension UI & Client | 30 | 4556 |
-| `engine/` (alan) | 86 | 14769 |
-| `plugin/` (alan) | 14 | 1267 |
-| `src/` (alan) | 47 | 7526 |
-| `tests/` (alan) | 75 | 9719 |
+| `engine/` (alan) | 77 | 14918 |
+| `plugin/` (alan) | 14 | 1309 |
+| `src/` (alan) | 47 | 7627 |
+| `tests/` (alan) | 76 | 10099 |
 <!-- ARCH-AUTO:END -->

@@ -284,62 +284,69 @@ def preview(key: str) -> dict:
 
 def approve(key: str, actor: str = "user", minutes: int = DEFAULT_TTL_MINUTES, uses: int = DEFAULT_USES) -> dict:
     """Grant the ticket. Only a trusted (user) caller reaches this; agents are denied the command."""
-    ticket = _read(pending_path(key))
-    if not ticket:
-        raise ApprovalError(f"Onay bekleyen kayıt yok: {key}")
-    if ticket.get("status") not in ("pending", "rejected", "revoked"):
-        raise ApprovalError(f"Kayıt onaya açık değil: {ticket.get('status')}")
-    minutes = max(1, min(int(minutes), MAX_TTL_MINUTES))
-    uses = max(1, min(int(uses), MAX_USES))
-    now = _now()
-    receipt = {
-        "id": key,
-        "status": "approved",
-        "rule": ticket.get("rule"),
-        "action": ticket.get("action"),
-        "remaining": uses,
-        "uses": uses,
-        "approved_at": now,
-        "expires_at": now + minutes * 60,
-        "actor": actor,
-    }
-    _write(_decision_path(key), receipt)
-    ticket["status"] = "approved"
-    ticket["decided_at"] = now
-    _write(pending_path(key), ticket)
-    return receipt
+    # The decision receipt is written beside the ticket; lock that store so a later revoke/consume locks the same file.
+    decision_path = _decision_path(key)
+    with _store_lock(decision_path):
+        ticket = _read(pending_path(key))
+        if not ticket:
+            raise ApprovalError(f"Onay bekleyen kayıt yok: {key}")
+        if ticket.get("status") not in ("pending", "rejected", "revoked"):
+            raise ApprovalError(f"Kayıt onaya açık değil: {ticket.get('status')}")
+        minutes = max(1, min(int(minutes), MAX_TTL_MINUTES))
+        uses = max(1, min(int(uses), MAX_USES))
+        now = _now()
+        receipt = {
+            "id": key,
+            "status": "approved",
+            "rule": ticket.get("rule"),
+            "action": ticket.get("action"),
+            "remaining": uses,
+            "uses": uses,
+            "approved_at": now,
+            "expires_at": now + minutes * 60,
+            "actor": actor,
+        }
+        _write(decision_path, receipt)
+        ticket["status"] = "approved"
+        ticket["decided_at"] = now
+        _write(pending_path(key), ticket)
+        return receipt
 
 
 def reject(key: str, reason: str = "", actor: str = "user") -> dict:
-    ticket = _read(pending_path(key))
-    if not ticket:
-        raise ApprovalError(f"Onay bekleyen kayıt yok: {key}")
-    now = _now()
-    receipt = {
-        "id": key,
-        "status": "rejected",
-        "rule": ticket.get("rule"),
-        "action": ticket.get("action"),
-        "reason": str(reason or "")[:500],
-        "approved_at": None,
-        "decided_at": now,
-        "actor": actor,
-    }
-    _write(_decision_path(key), receipt)
-    ticket["status"] = "rejected"
-    ticket["decided_at"] = now
-    _write(pending_path(key), ticket)
-    return receipt
+    decision_path = _decision_path(key)
+    with _store_lock(decision_path):
+        ticket = _read(pending_path(key))
+        if not ticket:
+            raise ApprovalError(f"Onay bekleyen kayıt yok: {key}")
+        now = _now()
+        receipt = {
+            "id": key,
+            "status": "rejected",
+            "rule": ticket.get("rule"),
+            "action": ticket.get("action"),
+            "reason": str(reason or "")[:500],
+            "approved_at": None,
+            "decided_at": now,
+            "actor": actor,
+        }
+        _write(decision_path, receipt)
+        ticket["status"] = "rejected"
+        ticket["decided_at"] = now
+        _write(pending_path(key), ticket)
+        return receipt
 
 
 def revoke(key: str, actor: str = "user") -> dict:
     """Withdraw a live approval before it is spent."""
-    receipt = _read(receipt_path(key))
-    if not receipt or receipt.get("status") != "approved":
-        raise ApprovalError(f"Geri alınacak onay yok: {key}")
-    receipt["status"] = "revoked"
-    receipt["decided_at"] = _now()
-    receipt["remaining"] = 0
-    receipt["actor"] = actor
-    _write(receipt_path(key), receipt)
-    return receipt
+    path = receipt_path(key)
+    with _store_lock(path):
+        receipt = _read(path)
+        if not receipt or receipt.get("status") != "approved":
+            raise ApprovalError(f"Geri alınacak onay yok: {key}")
+        receipt["status"] = "revoked"
+        receipt["decided_at"] = _now()
+        receipt["remaining"] = 0
+        receipt["actor"] = actor
+        _write(path, receipt)
+        return receipt

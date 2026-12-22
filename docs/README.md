@@ -11,20 +11,23 @@ Ağır statik analiz araçları veya derleyicilerin aksine; bellekte **<10ms** h
 ```
 docs/
 ├── README.md                       # Bu Ana Dizin & Genel Bakış
+├── KNOWLEDGE.md                    # Değişmezler, mekanikler ve çalışma ritüelleri
+├── security-review-2026-10-21.md   # Güvenlik sınırları ve sertleştirme durumu
+├── adr/
+│   └── 0001-specialist-review-v1.md
 ├── architecture/
 │   ├── 01-overview.md              # 5 Katmanlı Yaşam Döngüsü (L0-L5) & Dual Engine
-│   ├── 02-fail-closed-engine.md    # Fail-Closed Motor, Semantik Normalizasyon & Diff
-│   ├── 03-receipt-auth.md          # HMAC Doğrulaması & Kod İnceleme (Review) Makbuzları
 │   └── 04-dual-speed-security.md   # Hızlı Hook'lar + Derin `scan` (SARIF, git tree-hash, fix doğrulama)
 ├── rules/
 │   ├── 01-g0-security.md           # G0: Secret Leak, .env Koruması & Politika Bütünlüğü
 │   ├── 02-g1-silent-exceptions.md  # G1: Sessiz Hata Yutma Yasağı & Fallback Desenleri
-│   ├── 03-g2-test-integrity.md     # G2: Test Bütünlüğü & Hava Yastığı
-│   ├── 04-g4-layer-and-diff.md     # G4: Katman Sınırları & Kör Üzerine Yazma (Blind Overwrite)
-│   └── 05-srp-complexity.md        # SRP, Monolith Sınırları & Over-Engineering
+│   └── 03-g-frontmatter-and-failclosed.md  # Frontmatter enjeksiyonu & fail-closed denetimi
 ├── lifecycle/
 │   └── obligation-pipeline.md      # Dosya Yaşam Döngüsü: Yazım ➔ Test ➔ Doküman ➔ İnceleme ➔ Git
 └── operations/
+    ├── approvals.md                # Onay biletleri: IDE bildirimi, panel ve CLI
+    ├── audit-maintenance.md        # Denetim günlüğü bakımı
+    ├── hook-proposals.md           # Ajan kanca önerileri ve kullanıcı onayı
     └── troubleshooting.md          # Servis Worker Hatası, Kilit Çözümleri & Hook Debug
 ```
 
@@ -36,7 +39,7 @@ docs/
 GravityGuard bir VS Code / Antigravity eklentisidir:
 ```powershell
 # Resmi Antigravity veya VS Code CLI ile kurulum
-antigravity --install-extension gravityguard-1.3.0.vsix
+antigravity --install-extension gravityguard-1.6.0.vsix
 ```
 
 ### 2. Proje Konfigürasyonu (`.gravityguard.json`)

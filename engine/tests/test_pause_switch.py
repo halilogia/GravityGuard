@@ -1,10 +1,13 @@
+import io
 import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from gravityguard_engine import pause_switch as ps
+from gravityguard_engine.dispatcher import validate_gravityguard
 from gravityguard_engine.hook_output import finalize
 from gravityguard_engine.policy_integrity import MANDATORY_RULES, is_runtime_control_file
 from gravityguard_engine.shell_rules import check_shell_command
@@ -47,9 +50,29 @@ class PauseSwitchTest(unittest.TestCase):
         self.assertEqual(json.loads(finalize(deny, False, "c"))["decision"], "allow")
 
     def test_agent_cannot_flip_the_switch(self):
-        self.assertTrue(is_runtime_control_file(str(Path.home() / ".gravityguard" / "pause.json")))
-        for command in ("python gravityguard_cli.py pause off", "echo {} > ~/.gravityguard/pause.json"):
-            self.assertIn("POLICY_INTEGRITY", check_shell_command({"command": command}))
+        for name in ("pause.json", "disabled"):
+            self.assertTrue(is_runtime_control_file(str(Path.home() / ".gravityguard" / name)), name)
+        for command in ("python gravityguard_cli.py pause off",
+                        "python gravityguard_cli.py off",
+                        "echo {} > ~/.gravityguard/pause.json",
+                        "touch ~/.gravityguard/disabled",
+                        "echo x > ~/.gravityguard/disabled"):
+            self.assertIn("POLICY_INTEGRITY", check_shell_command({"command": command}), command)
+        root = Path(self.tmp.name)
+        (root / ".gravityguard.json").write_text("{}", encoding="utf-8")
+        target = str(Path.home() / ".gravityguard" / "disabled")
+        payload = {"workspacePaths": [str(root)],
+                   "toolCall": {"name": "write_to_file", "args": {"TargetFile": target, "CodeContent": ""}}}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"GRAVITYGUARD_LOG_DIR": str(root / "logs"),
+                                          "GRAVITYGUARD_DISABLE_ASYNC": "1"}), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps(payload))), \
+                mock.patch("sys.stdout", out), mock.patch("sys.argv", ["guard"]):
+            with self.assertRaises(SystemExit):
+                validate_gravityguard()
+        answer = json.loads(out.getvalue())
+        self.assertEqual(answer["decision"], "deny")
+        self.assertIn("POLICY_INTEGRITY", answer["reason"])
 
 
 class QuarantineLiftTest(unittest.TestCase):

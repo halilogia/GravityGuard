@@ -166,6 +166,35 @@ class PrePushHookTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, out)
         self.assertIn("Gizli API anahtari", out)
 
+    def test_broken_python_alias_falls_back_to_python3(self):
+        self.install_engine()
+        shim = self.root / "py3broken-bin"
+        shim.mkdir()
+        git_bin = shutil.which("git")
+        self.assertIsNotNone(git_bin, "git must be on PATH")
+        for name, target in (("git", git_bin), ("python3", sys.executable)):
+            wrapper = shim / name
+            wrapper.write_text(f'#!/bin/sh\nexec "{Path(target).as_posix()}" "$@"\n', encoding="utf-8")
+            wrapper.chmod(0o755)
+        broken = shim / "python"
+        broken.write_text("#!/bin/sh\necho 'Python was not found' >&2\nexit 9009\n", encoding="utf-8")
+        broken.chmod(0o755)
+        env = self.env.copy()
+        env["PATH"] = str(shim)
+        base = self.commit("base", {"README.md": "clean base\n"})
+        head = self.commit("clean", {"notes.txt": "clean change\n"})
+
+        proc = subprocess.run(
+            [_BASH, str(self.hook)],
+            cwd=self.repo,
+            env=env,
+            input=self.push_line(head, base).encode("utf-8"),
+            capture_output=True,
+        )
+        out = proc.stdout.decode("utf-8", "replace") + proc.stderr.decode("utf-8", "replace")
+
+        self.assertEqual(proc.returncode, 0, out)
+
     def test_clean_multicommit_push_passes(self):
         self.install_engine()
         base = self.commit("base", {"README.md": "clean base\n"})
@@ -192,6 +221,17 @@ class PrePushHookTests(unittest.TestCase):
         base = self.commit("base", {"README.md": "clean base\n"})
         self.git("update-ref", "refs/remotes/origin/main", base)
         head = self.commit("new branch secret", {"leak.txt": _SECRET + "\n"})
+
+        proc = self.run_hook(self.push_line(head, _ZERO))
+
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("Gizli API anahtari", proc.stdout)
+
+    def test_new_branch_without_origin_refs_scans_full_history(self):
+        self.install_engine()
+        self.commit("base", {"README.md": "clean base\n"})
+        self.commit("secret", {"leak.txt": _SECRET + "\n"})
+        head = self.commit("scrub", {"leak.txt": "removed\n"})
 
         proc = self.run_hook(self.push_line(head, _ZERO))
 

@@ -1,14 +1,18 @@
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 from gravityguard_engine import approvals as apr
-from gravityguard_engine.hook_output import finalize
+from gravityguard_engine.hook_output import _apply_approvals, finalize
 from gravityguard_engine.policy_integrity import is_runtime_control_file
 from gravityguard_engine.shell_rules import check_shell_command
+from gravityguard_engine.state_lock import StateLockTimeout
 
 RULE = "ARCH_RATCHET_GROWTH_DENY"
 DENY = json.dumps({"decision": "deny", "reason": f"[{RULE}]: too big"})
@@ -112,6 +116,44 @@ class ApprovalTicketTest(unittest.TestCase):
         self.assertEqual(won[0]["remaining"], 0)
         self.assertIsNone(apr.approved(ticket["id"]))
         self.assertEqual(list(apr.receipt_path(ticket["id"]).parent.glob("*.tmp")), [])
+
+    def test_lock_timeout_keeps_deny_decision(self):
+        with mock.patch.object(apr, "consume_if_approved", side_effect=StateLockTimeout("busy")):
+            self.assertEqual(_apply_approvals(DENY, ACTION), DENY)
+            self.assertEqual(decide()["decision"], "deny")
+        with mock.patch.object(apr, "consume_if_approved", return_value=None), \
+                mock.patch.object(apr, "record_block", side_effect=OSError("disk")):
+            self.assertEqual(_apply_approvals(DENY, ACTION), DENY)
+            self.assertEqual(decide()["decision"], "deny")
+
+    def test_parallel_consumption_and_revoke_keeps_revocation(self):
+        ticket = apr.record_block(RULE, "x", ACTION)
+        key = ticket["id"]
+        apr.approve(key, actor="test", uses=3)
+        entered, release = threading.Event(), threading.Event()
+        real_spend = apr._spend
+
+        def slow_spend(receipt):
+            entered.set()
+            release.wait(2.0)
+            return real_spend(receipt)
+
+        with mock.patch.object(apr, "_spend", side_effect=slow_spend):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                consuming = pool.submit(apr.consume_if_approved, key)
+                self.assertTrue(entered.wait(2.0))
+                revoking = pool.submit(apr.revoke, key, "test")
+                time.sleep(0.05)
+                release.set()
+                consumed = consuming.result(timeout=5)
+                revoked = revoking.result(timeout=5)
+        receipt = apr._read(apr.receipt_path(key))
+        self.assertEqual(consumed["remaining"], 2)
+        self.assertEqual(revoked["status"], "revoked")
+        self.assertEqual(receipt["status"], "revoked", receipt)
+        self.assertEqual(receipt["remaining"], 0)
+        self.assertIsNone(apr.approved(key))
+        self.assertIsNone(apr.consume_if_approved(key))
 
     def test_receipt_store_is_not_agent_writable(self):
         receipt = Path.home() / ".gravityguard" / "approvals" / "receipts" / "k.json"

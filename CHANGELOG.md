@@ -5,7 +5,28 @@ All notable changes to **GravityGuard** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-22
+
+### Upgrade notes
+
+- **No configuration change is required.** `.gravityguard.json`, existing approval tickets and audit journals keep working. This release tightens what an agent may write and how approvals are serialized; rule ids and messages are unchanged.
+- **`~/.gravityguard/disabled` is now a protected control file.** File tools and shell commands can no longer create, write, move or delete it, and `gravityguard off` / `on` / `status` are trusted-user actions. Turning the guard off remains a user action: run `gravityguard off` in your own terminal or use the IDE toggle. This closes an agent bypass (`touch ~/.gravityguard/disabled`) that silently disabled every rule.
+- **Approval decisions are locked end to end.** `approve`, `reject` and `revoke` now take the same store lock as consumption, so a one-shot ticket cannot be spent twice or revoked while it is being spent. A lock failure never turns a deny into an allow.
+- **Pushes scan the whole pushed range.** A branch pushed for the first time is scanned from the empty tree instead of `HEAD^`, so a secret that was scrubbed in a later commit is still caught. A broken `python` alias falls back to `python3` instead of failing the gate.
+
+### Security
+
+- **Master kill-switch file protected (`policy_integrity.py`, `shell_control_guard.py`, `shell_rules.py`, `pause_switch.py`):** `~/.gravityguard/disabled` (the `gravityguard off` flag) was writable by the very agent the guard polices: `touch ~/.gravityguard/disabled`, a redirect or `gravityguard off` turned every rule off. The file now takes the same runtime-control protection as `pause.json` (write, move, delete, redirect, `tee`, `Set-Content`, `New-Item`, `touch`, interpreter scripts), and `off`/`on`/`status`, `disable_master()` and `enable_master()` are trusted-user actions. Tests: `engine/tests/test_pause_switch.py`.
+- **A denied action stays denied when the approval store fails (`hook_output.py`):** `consume_if_approved` and `record_block` ran outside any handler, so a store lock timeout or an I/O error raised out of the deny path and the original rejection was lost. Both calls are now guarded: the failure is reported on stderr and the unchanged deny output is returned. Test: `engine/tests/test_approvals.py::test_lock_timeout_keeps_deny_decision`.
+- **Approval store writes are serialized (`approvals.py`):** `approve`, `reject` and `revoke` wrote the ticket and receipt without the store lock `consume` already used, so a concurrent spend and revoke could interleave. All three now take the lock, keyed on the receipt the ticket will actually use (`_decision_path` before the receipt exists, `receipt_path` afterwards), so a multi-root install locks the same file. Test: parallel `consume_if_approved` + `revoke` on a `uses=3` ticket.
+
+### Hardened (pre-push gates and approvals, 2026-12-19)
+
+- **Pre-push scans the full pushed range (`.githooks/pre-push`, `publication_guard.py`, `tools/check_secrets.py`, `.github/workflows/ci.yml`):** a branch pushed for the first time was compared against `HEAD^`, so a secret introduced and then scrubbed inside the same push went unseen. The range is now the whole pushed span, and with no base the scan starts from the empty tree.
+- **A broken `python` alias no longer disables the gate (`.githooks/pre-push`):** the hook accepted any `python` on `PATH`; the Windows Store alias exists but exits 9009, so the gate failed instead of scanning. The interpreter is probed with `python -c "import sys"` and falls back to `python3`. Tests: `engine/tests/test_pre_push_hook.py`.
+- **One-shot approvals cannot be spent twice (`approvals.py`, `hook_output.py`):** the liveness check and the spend are one locked operation (`consume_if_approved`), temp files are unique per writer, and `check_secrets.py` forces UTF-8 stdout so a Windows console codepage cannot crash the scan.
+
+### Changes since 1.5.0
 
 - **Verification gate removed (`src/verification_gate.ts`, `src/webview/tabs/verification.ts`, `src/webview/styles/gate.ts`, `engine/gravityguard_engine/verification_gate.py`, `gravityguard gate` CLI, i18n `gate` block):** the DOĞRULAMA KAPISI card on the Live tab, its stage calculation, its styles, its translations, the `gravityguard gate run|show` command and both test suites are gone; the live tab now starts directly with the event stream. The report it consumed (`.gravityguard/runtime/verification.json`) is no longer written or read by GravityGuard. The removed code is kept verbatim in `archives/verification-gate-2026-11-12/` with a restore note.
 
