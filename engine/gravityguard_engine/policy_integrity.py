@@ -42,6 +42,8 @@ def is_runtime_control_file(target: str) -> bool:
     if ".gravityguard" in parts and (path.name.lower() in ("pause.json", "disabled")
                                      or any(p in parts for p in ("runtime", "reviews", "approvals"))):
         return True
+    if any(parts[i:i + 4] == [".gemini", "logs", "gravityguard", "approvals"] for i in range(len(parts) - 3)):
+        return True
     home = Path.home()
     for folder in (".antigravity-ide", ".vscode"):
         extensions = home / folder / "extensions"

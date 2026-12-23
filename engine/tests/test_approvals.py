@@ -57,6 +57,33 @@ class ApprovalTicketTest(unittest.TestCase):
         self.assertIn(RULE, approved["reason"])  # the rule that would have blocked it stays visible
         self.assertEqual(decide()["decision"], "deny")  # a one-shot ticket is spent
 
+    def test_reapproval_after_one_shot_is_consumed(self):
+        self.assertEqual(decide()["decision"], "deny")
+        key = apr.action_key(RULE, ACTION)
+        apr.approve(key, actor="test")
+        self.assertEqual(decide()["decision"], "allow")
+        self.assertEqual(decide()["decision"], "deny")
+        self.assertIn(key, [t["id"] for t in apr.list_pending()])
+        apr.approve(key, actor="test")
+        self.assertEqual(decide()["decision"], "allow")
+
+    def test_reapproval_after_revoke(self):
+        ticket = apr.record_block(RULE, "x", ACTION)
+        key = ticket["id"]
+        apr.approve(key, actor="test")
+        apr.revoke(key, actor="test")
+        self.assertEqual(apr._read(apr.pending_path(key))["status"], "revoked")
+        apr.approve(key, actor="test")
+        self.assertEqual(decide()["decision"], "allow")
+
+    def test_rejected_ticket_is_not_reopened(self):
+        decide()
+        key = apr.action_key(RULE, ACTION)
+        apr.reject(key, "no", actor="test")
+        self.assertEqual(decide()["decision"], "deny")
+        self.assertEqual(apr.list_pending(), [])
+        self.assertEqual(apr._read(apr.pending_path(key))["status"], "rejected")
+
     def test_approval_does_not_cover_a_different_change(self):
         decide()
         apr.approve(apr.action_key(RULE, ACTION), actor="test")
@@ -125,6 +152,39 @@ class ApprovalTicketTest(unittest.TestCase):
                 mock.patch.object(apr, "record_block", side_effect=OSError("disk")):
             self.assertEqual(_apply_approvals(DENY, ACTION), DENY)
             self.assertEqual(decide()["decision"], "deny")
+        with mock.patch.object(apr, "consume_if_approved", return_value=None), \
+                mock.patch.object(apr, "record_block", side_effect=StateLockTimeout("busy")):
+            self.assertEqual(_apply_approvals(DENY, ACTION), DENY)
+            self.assertEqual(decide()["decision"], "deny")
+
+    def test_parallel_record_block_and_approve_keeps_approval(self):
+        ticket = apr.record_block(RULE, "x", ACTION)
+        key = ticket["id"]
+        pending_file = apr.pending_path(key)
+        entered, release = threading.Event(), threading.Event()
+        real_write = apr._write
+
+        def slow_write(path, data):
+            if Path(path) == pending_file and threading.current_thread().name == "recorder":
+                entered.set()
+                release.wait(2.0)
+            return real_write(path, data)
+
+        with mock.patch.object(apr, "_write", side_effect=slow_write):
+            recorder = threading.Thread(target=lambda: apr.record_block(RULE, "x again", ACTION),
+                                        name="recorder")
+            approver = threading.Thread(target=lambda: apr.approve(key, actor="test"), name="approver")
+            recorder.start()
+            self.assertTrue(entered.wait(2.0))
+            approver.start()
+            time.sleep(0.15)
+            release.set()
+            recorder.join(5)
+            approver.join(5)
+            self.assertFalse(recorder.is_alive())
+            self.assertFalse(approver.is_alive())
+        self.assertEqual(apr._read(pending_file)["status"], "approved")
+        self.assertEqual(apr._read(apr.receipt_path(key))["status"], "approved")
 
     def test_parallel_consumption_and_revoke_keeps_revocation(self):
         ticket = apr.record_block(RULE, "x", ACTION)
@@ -158,6 +218,13 @@ class ApprovalTicketTest(unittest.TestCase):
     def test_receipt_store_is_not_agent_writable(self):
         receipt = Path.home() / ".gravityguard" / "approvals" / "receipts" / "k.json"
         self.assertTrue(is_runtime_control_file(str(receipt)))
+
+    def test_gemini_log_approval_store_is_not_agent_writable(self):
+        receipt = Path.home() / ".gemini" / "logs" / "gravityguard" / "approvals" / "receipts" / "k.json"
+        self.assertTrue(is_runtime_control_file(str(receipt)))
+        for command in ("echo x > ~/.gemini/logs/gravityguard/approvals/receipts/k.json",
+                        "echo x > ~/.gemini/logs/gravityguard/approvals/pending/k.json"):
+            self.assertIn("POLICY_INTEGRITY", check_shell_command({"command": command}), command)
 
 
 if __name__ == "__main__":

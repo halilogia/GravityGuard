@@ -174,31 +174,32 @@ def record_block(rule: str, reason: str, action: dict | None, ttl_minutes: int =
     """Register (or refresh) the pending ticket a denial offers the user. Never reopens a decided one."""
     key = action_key(rule, action)
     path = pending_path(key)
-    existing = _read(path)
-    decided = _read(receipt_path(key))
-    if decided is not None:  # the user already answered: a repeat denial must not ask again
-        return existing or {"id": key, "status": decided.get("status"), "rule": rule,
-                            "action": normalize(action), "reason": str(reason or "")[:600]}
-    now = _now()
-    if existing and existing.get("status") == "pending":
-        existing["seen"] = int(existing.get("seen") or 1) + 1
-        existing["last_seen"] = now
-        existing["reason"] = str(reason or "")[:600]
-        _write(path, existing)
-        _prune(path.parent)
-        return existing
-    ticket = {
-        "id": key,
-        "status": "pending",
-        "rule": rule,
-        "reason": str(reason or "")[:600],
-        "action": normalize(action),
-        "created_at": now,
-        "last_seen": now,
-        "seen": 1,
-        "expires_at": now + max(1, min(int(ttl_minutes), MAX_TTL_MINUTES)) * 60,
-    }
-    _write(path, ticket)
+    with _store_lock(_decision_path(key)):
+        existing = _read(path)
+        decided = _read(receipt_path(key))
+        if decided is not None and decided.get("status") != "consumed":
+            return existing or {"id": key, "status": decided.get("status"), "rule": rule,
+                                "action": normalize(action), "reason": str(reason or "")[:600]}
+        now = _now()
+        if existing and existing.get("status") == "pending":
+            existing["seen"] = int(existing.get("seen") or 1) + 1
+            existing["last_seen"] = now
+            existing["reason"] = str(reason or "")[:600]
+            ticket = existing
+            _write(path, ticket)
+        else:
+            ticket = {
+                "id": key,
+                "status": "pending",
+                "rule": rule,
+                "reason": str(reason or "")[:600],
+                "action": normalize(action),
+                "created_at": now,
+                "last_seen": now,
+                "seen": 1,
+                "expires_at": now + max(1, min(int(ttl_minutes), MAX_TTL_MINUTES)) * 60,
+            }
+            _write(path, ticket)
     _prune(path.parent)
     return ticket
 
@@ -349,4 +350,10 @@ def revoke(key: str, actor: str = "user") -> dict:
         receipt["remaining"] = 0
         receipt["actor"] = actor
         _write(path, receipt)
+        ticket_path = pending_path(key)
+        ticket = _read(ticket_path)
+        if ticket:
+            ticket["status"] = "revoked"
+            ticket["decided_at"] = receipt["decided_at"]
+            _write(ticket_path, ticket)
         return receipt
