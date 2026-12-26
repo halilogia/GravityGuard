@@ -173,7 +173,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "@types/vscode": "^1.107.0",
+    "@types/vscode": "^1.150.0",
     "typescript": "^5.9.3"
   }
 }
